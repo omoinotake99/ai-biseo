@@ -16,6 +16,29 @@ The app's interface is in Korean.
 - **Personalise:** voice, speed, pitch, tone, three original board characters or your own picture
 - **Extend:** drop one Python file into a folder to add a feature
 
+## Hardware
+
+**Built and tested with**
+
+| | Device |
+|---|---|
+| Board | [Waveshare ESP32-S3-Touch-LCD-1.54](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.54) (touch, battery included, SKU 33869) |
+| PC | Windows 11 with a microphone and speakers |
+
+Key parts: ESP32-S3R8 (16 MB flash, 8 MB PSRAM) · 1.54" 240×240 LCD (ST7789) · touch (CST816) · speaker codec (ES8311) · dual microphones (ES7210) · 2.4 GHz Wi-Fi
+
+**Which one should I buy?**
+
+| Product name | Touch | Battery | Recommendation |
+|---|---|---|---|
+| **ESP32-S3-Touch-LCD-1.54** | yes | yes | ⭐ **Recommended**, the one this project is tested on |
+| ESP32-S3-Touch-LCD-1.54-EN | yes | no | For USB power only; otherwise the same product (untested) |
+| ESP32-S3-LCD-1.54 / -EN | no | yes / no | Buttons only (untested) |
+
+- Use a USB-C cable that carries **data**, not a charge-only one.
+- Other ESP32-S3 boards have different displays, codecs and pins, so `board_fw` must be adapted first.
+- No board? Every feature also works with just the PC microphone.
+
 ## Install
 1. Download `AIBiseo_Setup_<version>.exe` from [Releases](../../releases) and run it (Windows 10/11, no admin rights).
    It is unsigned, so Windows may warn you: **More info → Run anyway**.
