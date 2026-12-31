@@ -175,6 +175,7 @@ print("끼어들기·음량 단추 통과")
 
 # 계속 듣기: 말소리 비슷한 신호 → 조용해지면 스스로 답해야 함
 a._run(a.set_hands(""))
+time.sleep(1.3)
 put(b"K", b"\0\1")
 until(lambda: not a.listening)
 until(lambda: a.state == "idle" and not a.out.busy)
@@ -231,6 +232,64 @@ assert not a.listening, "가장자리 스침은 무시해야 함"
 print("계속 듣기 통과: 조용할 땐 전송 없음, 두 번 이어 대답, 한 번 눌러 끄기")
 put(b"K", b"\0\2")
 until(lambda: a.hands == "board")
+
+
+# 가운데 단추: 누르는 속도를 바꿔 가며 한 번·두 번 구분
+a._run(a.set_hands(""))
+down, up = b"\0\3", b"\0\1"
+
+
+def press(gap=None, hold=0.09):
+    """gap 이 있으면 두 번 (손 뗀 뒤 gap 초 만에 다시 누름)"""
+    put(b"K", down)
+    time.sleep(hold)
+    put(b"K", up)
+    if gap is not None:
+        time.sleep(gap)
+        put(b"K", down)
+        time.sleep(hold)
+        put(b"K", up)
+
+
+def rest():
+    a._run(a._stop())
+    link.single_at = 0
+    time.sleep(0.8)
+
+
+for gap in (0.06, 0.15, 0.3, 0.42, 0.7, 0.95):     # 0.5초를 넘겨 살짝 놓친 것까지
+    press(gap)
+    until(lambda: a.hands == "board", 2)
+    time.sleep(0.7)
+    assert a.hands == "board" and not a.listening, gap
+    rest()
+press(0.2, hold=0.35)                                # 길게 눌러 가며 두 번
+until(lambda: a.hands == "board", 2)
+rest()
+t = time.time()
+press()                                              # 한 번 → 듣기
+until(lambda: a.listening == "board" and not a.hands, 2)
+print(f"두 번 누르기 7가지 속도 통과, 한 번 누르기는 {time.time() - t:.2f}초 뒤 반응")
+time.sleep(1.4)
+press()                                              # 충분히 지난 뒤 한 번 → 말하기 끝
+until(lambda: not a.listening and not a.hands, 2)
+rest()
+for gap in (0.4, 0.9):                               # 예전 보드 프로그램: 뗄 때마다 한 번씩만 알려 줌
+    put(b"K", up)
+    time.sleep(gap)
+    put(b"K", up)
+    until(lambda: a.hands == "board", 2)
+    time.sleep(0.7)
+    assert a.hands == "board"
+    rest()
+put(b"K", b"\0\2")                                  # 예전 보드 프로그램의 두 번 신호
+until(lambda: a.hands == "board", 2)
+press()                                              # 계속 듣기 중 한 번 → 끔
+until(lambda: not a.hands, 2)
+rest()
+put(b"K", b"\0\2")
+until(lambda: a.hands == "board", 2)
+print("가운데 단추 통과")
 
 
 def cut(wait):

@@ -1,7 +1,7 @@
 """와이파이로 보드와 대화. PC가 보드를 찾아 먼저 접속하므로 방화벽을 열 필요가 없음.
 
 한 덩어리 = 종류 1글자 + 길이 4바이트 + 내용.
-보드 → PC : H 인사(난수16+버전)  a 확인  M 마이크 소리  T 터치(눌림,x,y)  K 단추(번호,누른 횟수)  b 전지(mV,충전)
+보드 → PC : H 인사(난수16+버전)  a 확인  M 마이크 소리  T 터치(눌림,x,y)  K 단추(번호, 3 누름 · 1 뗌 · 2 두 번(예전 보드 프로그램))  b 전지(mV,충전)
 PC → 보드 : h 확인(난수16+서명32)  L 마이크 켜기/끄기  A 스피커 소리  F 소리 비우기  D 화면 조각  B 밝기  p 살아 있음
 두 쪽이 같은 비밀 값을 가졌는지 서로 확인한 뒤에만 연결됨 (비밀 값은 USB 로만 넣음).
 """
@@ -165,6 +165,9 @@ class BoardLink:
         if w:
             w.close()
         self.frame = self.bright = None
+        if self.click:
+            self.click.cancel()
+        self.click, self.single_at, self.skip, self.pressed = None, 0.0, False, False
         self.speaker.buf.clear()
         self.speaker.until = 0.0
         if was and self.bot.hands == "board":
@@ -238,7 +241,10 @@ class BoardLink:
                 if self._is_tap(*data):
                     self._later(self._tap())
             elif kind == b"K" and len(data) == 2:
-                self._later(self._key(*data))
+                if data[0]:
+                    self._later(self._key(*data))
+                else:
+                    self._middle(data[1])
 
     def _is_tap(self, down, x, y):
         """손을 뗄 때 판단: 화면 안쪽을 짧게, 움직이지 않고 눌렀을 때만 터치로 봄 (쥐다가 가장자리에 스친 것은 무시)."""
@@ -254,6 +260,31 @@ class BoardLink:
         return ok
 
     touch, tapped = (0, 0, 0), 0.0
+
+    def _middle(self, what):
+        """가운데 단추가 한 번인지 두 번인지 판단. 두 번째는 누르는 순간 바로 인정함."""
+        now = time.time()
+        waiting = self.click and not self.click.cancelled()
+        # 간격을 살짝 놓쳐 막 듣기 시작했어도, 곧바로 또 누르면 두 번 누른 것으로 봄 (1.2초 안에 말을 마칠 리는 없음)
+        late = now - self.single_at < 1.2 and self.bot.listening == "board" and not self.bot.hands
+        if what == 2 or (waiting or late) and (what == 3 or not self.pressed):
+            if waiting:
+                self.click.cancel()
+            self.click, self.single_at, self.skip = None, 0.0, what == 3
+            self._later(self._key(0, 2))
+        elif what == 1 and not self.skip:
+            self.click = asyncio.get_running_loop().call_later(core.settings["double_gap"], self._single)
+        elif what == 1:
+            self.skip = False          # 두 번으로 인정한 누름에서 손을 뗀 것
+        self.pressed = what == 3
+
+    def _single(self):
+        self.click = None
+        if not self.bot.hands and not self.bot.listening and not self.bot.runner:
+            self.single_at = time.time()
+        self._later(self._key(0, 1))
+
+    click, single_at, skip, pressed = None, 0.0, False, False
 
     def _later(self, coro):
         """단추 처리는 따로 돌려, 그동안에도 보드 소리를 계속 받음."""

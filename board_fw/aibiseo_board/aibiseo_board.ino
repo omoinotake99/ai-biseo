@@ -22,7 +22,7 @@
 #include "esp_system.h"
 #include "lwip/sockets.h"
 
-#define FW_VERSION "0.3.2"
+#define FW_VERSION "0.3.3"
 static const int PORT = 8770, RATE = 24000, MCLK_X = 512;
 enum { P_BATADC = 1, P_BATEN = 2, P_CHG = 3, P_PLUS = 4, P_PWR = 5, P_PA = 7, P_MCLK = 8, P_BCLK = 9, P_WS = 10, P_DIN = 11, P_DOUT = 12,
        P_BOOT = 0, P_CS = 21, P_SCLK = 38, P_MOSI = 39, P_LRST = 40, P_SCL = 41, P_SDA = 42, P_DC = 45, P_BL = 46, P_TRST = 47, P_TINT = 48 };
@@ -398,26 +398,21 @@ static void sendKey(uint8_t id, uint8_t clicks) {
 static void pollButtons() {
   struct Btn { uint8_t pin, id; bool down, sent; uint32_t t; };
   static Btn b[] = {{P_PWR, 0, true, true, 0}, {P_PLUS, 1, false, false, 0}, {P_BOOT, 2, false, false, 0}};  // 켤 때 누르고 있던 것은 무시
-  static uint32_t clickAt = 0;   // 가운데를 한 번 누른 뒤 두 번째를 기다리는 중
   for (auto &k : b) {
     bool now = digitalRead(k.pin) == LOW;
     uint32_t held = millis() - k.t;
     if (now && !k.down && held > 30) {
       k.down = true; k.sent = false; k.t = millis();
-      if (k.id) sendKey(k.id, 1);                      // 음량: 누르는 즉시
+      sendKey(k.id, k.id ? 1 : 3);                     // 누르는 즉시 (가운데: 3 = 누름, 1 = 뗌. 한 번·두 번은 PC 가 판단)
     } else if (!now && k.down && held > 30) {
-      if (!k.id && !k.sent) {
-        if (clickAt) { clickAt = 0; sendKey(0, 2); }
-        else clickAt = millis() | 1;
-      }
+      if (!k.id && !k.sent) sendKey(0, 1);
       k.down = false; k.t = millis();
     } else if (now && k.down && !k.id && !k.sent && held > 3000) {
-      k.sent = true; clickAt = 0; powerOff();
+      k.sent = true; powerOff();
     } else if (now && k.down && k.id && held > 500) {  // 음량: 누르고 있으면 계속
       k.t = millis() - 250; sendKey(k.id, 1);
     }
   }
-  if (clickAt && !b[0].down && millis() - clickAt > 350) { clickAt = 0; sendKey(0, 1); }
 }
 
 static bool unb64(const char *s, String &out) {

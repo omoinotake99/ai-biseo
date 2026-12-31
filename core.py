@@ -15,7 +15,7 @@ import sounddevice as sd
 
 APP_NAME = "AI 비서"
 APP_ID = "AIBiseo"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 FEATURE_DIR = os.path.join(APP_DIR, "내 기능")
@@ -67,6 +67,7 @@ DEFAULTS = {
     "tts_voice": "en-US-AvaMultilingualNeural",
     "voice_v2": True,        # 1.2.0 에서 대화용 목소리로 바꿈
     "quiz_level": "초급",
+    "double_gap": 0.5,       # 가운데 단추: 이 시간(초) 안에 또 누르면 두 번 누른 것
     "patience": 1.8,         # 계속 듣기: 말이 이만큼(초) 끊기면 대답
     "features": {"time": True, "weather": True, "web": True, "pc": True, "memory": True, "quiz": True, "memo": True, "reminder": True},
     "input_device": "",
