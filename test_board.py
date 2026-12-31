@@ -17,7 +17,7 @@ from google.genai import types as T  # noqa: E402
 
 boardlink.PORT = 18770
 KEY = os.urandom(32)
-core.settings.update(volume=100, speed=100, board_ip="127.0.0.1")
+core.settings.update(hands_idle=0, volume=100, speed=100, board_ip="127.0.0.1")
 got = {k: [] for k in "DALBFp"}
 frame = np.zeros((240, 240), ">u2")
 srv = socket.create_server(("127.0.0.1", 18770))
@@ -290,6 +290,29 @@ rest()
 put(b"K", b"\0\2")
 until(lambda: a.hands == "board", 2)
 print("가운데 단추 통과")
+
+
+# 말이 없으면 계속 듣기가 저절로 꺼짐 (시험에서는 2초로)
+rest()
+core.settings["hands_idle"] = 2
+put(b"K", b"\0\2")
+until(lambda: a.hands == "board", 2)
+t = time.time()
+speak(hush(1.2))
+speak(voice[:36000])                 # 2초가 되기 전에 말하면 꺼지지 않고, 답하는 동안에도 꺼지지 않음
+speak(hush(2.2))
+until(lambda: a.state == "speaking")
+assert a.hands == "board"
+until(lambda: a.state == "idle" and not a.out.busy)
+t = time.time()
+threading.Thread(target=speak, args=(hush(3),), daemon=True).start()
+until(lambda: not a.hands, 5)
+assert 1.5 < time.time() - t < 3 and "껐어요" in link.toast[1] and got["L"][-1][2] == b"\0" and not a.error, time.time() - t
+print(f"대답이 끝나고 {time.time() - t:.1f}초 조용하면 저절로 꺼짐 (정한 시간 2초)")
+core.settings["hands_idle"] = 0
+time.sleep(2)
+put(b"K", b"\0\2")
+until(lambda: a.hands == "board", 2)
 
 
 def cut(wait):

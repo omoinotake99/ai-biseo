@@ -95,7 +95,7 @@ def _result(fn):
 
 
 SAFE = ("model", "voice", "name", "user_title", "persona", "search", "input_device", "output_device",
-        "volume", "daily_limit", "close_to_tray", "speed", "pitch", "mood", "region", "patience", "double_gap", "character", "quiz_lang", "quiz_level",
+        "volume", "daily_limit", "close_to_tray", "speed", "pitch", "mood", "region", "patience", "hands_idle", "double_gap", "character", "quiz_lang", "quiz_level",
         "quiz_wait", "claude_model", "claude_effort", "claude_daily_usd", "tts_voice")
 RECONNECT = ("model", "voice", "name", "user_title", "persona", "search", "output_device", "mood", "region")
 
@@ -182,6 +182,8 @@ class Api:
                 new["claude_daily_usd"] = max(0.0, min(100.0, float(new["claude_daily_usd"])))
             if "quiz_wait" in new:
                 new["quiz_wait"] = max(2.0, min(10.0, float(new["quiz_wait"])))
+            if "hands_idle" in new:
+                new["hands_idle"] = max(0, min(120, int(new["hands_idle"])))
             if "double_gap" in new:
                 new["double_gap"] = max(0.3, min(1.0, float(new["double_gap"])))
             if "patience" in new:

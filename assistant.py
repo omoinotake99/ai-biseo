@@ -106,6 +106,7 @@ class Assistant:
         self.vad = Vad()
         self.hands_mic = None
         self.deaf_until = 0.0
+        self.hands_at = 0.0            # 계속 듣기를 켰거나 마지막으로 대답한 때
         self.turn, self.answered = [], False
         self.called = set()            # 이번 차례에 부른 기능
         self.model = ""                # 한도에 걸려 잠시 바꿔 쓰는 모델
@@ -370,7 +371,7 @@ class Assistant:
             if self.state != "idle":
                 await self._close()
                 self._finish_turn()
-        old, self.hands = self.hands, where
+        old, self.hands, self.hands_at = self.hands, where, time.time()
         m, self.hands_mic = self.hands_mic, None
         if m:
             m.close()
@@ -733,6 +734,15 @@ class Assistant:
                         await self._quiz(what == "start", "board" if board else "pc")
                 if self.runner:
                     continue
+                if self.hands:
+                    quiet = core.settings["hands_idle"]
+                    if self.state == "speaking" or self.out.busy:
+                        self.hands_at = now
+                    elif quiet and self.state == "idle" and now - self.hands_at > quiet and not self.vad.talking and sum(self.vad.recent) < 3:
+                        board = self.hands == "board"
+                        await self.set_hands("")
+                        if board:
+                            self.link.say_off()
                 if self.listening and now - self.listen_start > MAX_LISTEN:
                     await self._end_listen()
                 if self.out.busy:

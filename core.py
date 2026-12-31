@@ -15,7 +15,7 @@ import sounddevice as sd
 
 APP_NAME = "AI 비서"
 APP_ID = "AIBiseo"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 FEATURE_DIR = os.path.join(APP_DIR, "내 기능")
@@ -66,6 +66,7 @@ DEFAULTS = {
     "claude_usage": {},
     "tts_voice": "en-US-AvaMultilingualNeural",
     "quiz_level": "초급",
+    "hands_idle": 10,        # 계속 듣기: 이만큼(초) 말이 없으면 저절로 끔. 0 = 끄지 않음
     "double_gap": 0.5,       # 가운데 단추: 이 시간(초) 안에 또 누르면 두 번 누른 것
     "patience": 1.8,         # 계속 듣기: 말이 이만큼(초) 끊기면 대답
     "features": {"time": True, "weather": True, "web": True, "pc": True, "memory": True, "quiz": True, "memo": True, "reminder": True},

@@ -340,6 +340,12 @@ class BoardLink:
 
     toast = (0, "")
 
+    def say_off(self):
+        """말이 없어 계속 듣기가 저절로 꺼졌음을 알림."""
+        self.wake()
+        self.toast = (time.time() + 2.5, "말이 없어서 계속 듣기를 껐어요")
+        self._beep(440)
+
     def _beep(self, hz):
         """지금 음량으로 짧은 확인음 (답하는 중에는 내지 않음)."""
         if not self.speaker.busy and self.bot.state == "idle":
