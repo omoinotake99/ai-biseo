@@ -1,4 +1,5 @@
 """PC 안에서 듣기(whisper.cpp)와 말하기(Edge 목소리). 클로드 모드와 외국어 시험이 씀 — 제미나이가 멈춰도 동작함."""
+import asyncio
 import collections
 import io
 import os
@@ -14,7 +15,10 @@ MODEL = "ggml-small-q5_1.bin"
 SIZE = 190_085_487
 URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + MODEL
 PATH = os.path.join(core.APP_DIR, "models", MODEL)
-VOICES = [("ko-KR-SunHiNeural", "선희 (여자)"), ("ko-KR-InJoonNeural", "인준 (남자)"), ("ko-KR-HyunsuMultilingualNeural", "현수 (남자, 외국어도 자연스러움)")]
+VOICES = [("en-US-AvaMultilingualNeural", "에바 (여자, 대화하듯 자연스러움)"), ("en-US-EmmaMultilingualNeural", "엠마 (여자, 밝고 다정함)"),
+          ("en-US-BrianMultilingualNeural", "브라이언 (남자, 편안함)"),
+          ("ko-KR-HyunsuMultilingualNeural", "현수 (남자, 한국인)"), ("ko-KR-SunHiNeural", "선희 (여자, 한국인 낭독)"), ("ko-KR-InJoonNeural", "인준 (남자, 한국인 낭독)")]
+PLAIN = "ko-KR-SunHiNeural"      # 고른 목소리가 안 될 때와, 시험에서 한국어를 또박또박 읽을 때
 FOREIGN = {"en": "en-US-AriaNeural", "ja": "ja-JP-NanamiNeural", "zh": "zh-CN-XiaoxiaoNeural", "vi": "vi-VN-HoaiMyNeural",
            "es": "es-ES-ElviraNeural", "fr": "fr-FR-DeniseNeural", "de": "de-DE-KatjaNeural"}
 # 소리가 거의 없을 때 음성 인식이 지어내는 말
@@ -95,27 +99,43 @@ def clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-async def say(text, lang="ko"):
-    """글 → 24kHz 16비트 소리. 같은 말은 다시 만들지 않음."""
+async def _fetch(text, voice, rate, pitch):
     import edge_tts
+    return b"".join([c["data"] async for c in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).stream() if c["type"] == "audio"])
+
+
+def _trim(x, sr, pause):
+    """앞뒤의 긴 빈틈을 걷어 냄 (원래 문장마다 1초 넘게 비어 있음). pause = 뒤에 남길 쉼(초)"""
+    on = np.nonzero(np.abs(x.astype(np.int32)) > 250)[0]
+    if not len(on):
+        return x
+    x = x[max(0, on[0] - int(sr * 0.03)):on[-1] + int(sr * 0.06)]
+    return np.concatenate((x, np.zeros(int(sr * pause), x.dtype)))
+
+
+async def say(text, lang="ko", exact=False, pause=0.28):
+    """글 → 24kHz 16비트 소리. 속도와 톤은 소리를 늘리지 않고 목소리에게 직접 부탁함. exact = 한국인 목소리로 또박또박(시험)."""
     import soundfile as sf
     text = clean(text)
     if not re.search(r"\w", text):
         return b""
     voice = FOREIGN.get(lang) or core.settings["tts_voice"]
-    key = (voice, text)
+    if exact and lang == "ko" and not voice.startswith("ko-"):
+        voice = PLAIN
+    rate, pitch = f"{int(core.settings['speed']) - 100:+d}%", f"{round(core.settings['pitch'] * 11):+d}Hz"
+    key = (voice, text, rate, pitch, pause)
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key]
     err = None
-    for _ in range(2):
+    for v in dict.fromkeys((voice, voice + " ", PLAIN if lang == "ko" else voice)):      # 한 번 더, 그래도 안 되면 기본 목소리
         try:
-            mp3 = b"".join([c["data"] async for c in edge_tts.Communicate(text, voice).stream() if c["type"] == "audio"])
+            mp3 = await asyncio.wait_for(_fetch(text, v.strip(), rate, pitch), 12)
             x, sr = sf.read(io.BytesIO(mp3), dtype="int16")
             if sr != 24000:
                 n = int(len(x) * 24000 / sr)
                 x = np.interp(np.arange(n) * sr / 24000, np.arange(len(x)), x)
-            pcm = np.asarray(x).astype("<i2").tobytes()
+            pcm = _trim(np.asarray(x).astype("<i2"), 24000, pause).tobytes()
             _cache[key] = pcm
             while len(_cache) > 80:
                 _cache.popitem(last=False)

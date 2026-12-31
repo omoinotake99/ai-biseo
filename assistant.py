@@ -175,6 +175,9 @@ class Assistant:
     def quiz(self, on, where="pc"):
         self._run(self._quiz(on, where))
 
+    def sample(self):
+        self._run(self._sample(), 40)
+
     def set_brain(self, brain):
         self._run(self._set_brain(brain))
 
@@ -192,6 +195,19 @@ class Assistant:
             await r.stop()
         if on:
             self.runner = QuizRun(self, where)
+
+    async def _sample(self):
+        """고른 클로드 목소리 들어보기."""
+        await self._stop()
+        self._aim("board" if self.link and self.link.connected else "pc")
+        self.state = "thinking"
+        try:
+            self.reply = "안녕하세요. 음, 오늘은 날씨가 꽤 쌀쌀하네요. 나가실 때 따뜻하게 입으세요. 궁금한 게 있으면 편하게 물어보시고요."
+            self.out.add(await speech.say(self.reply))
+            self.state, self.last = "speaking", time.time()
+        except core.Refused:
+            self.state = "idle"
+            raise
 
     async def _set_brain(self, brain):
         r = features.ask_brain(brain)
@@ -541,8 +557,7 @@ class Assistant:
             return False
         self.answered = True
         self.reply = say
-        self._play(await speech.say(say))
-        self._play(b"", last=True)
+        self.out.add(await speech.say(say))
         self.turn, self.state = [], "speaking"
         return True
 
@@ -589,9 +604,15 @@ class Assistant:
 
         async def ask():
             try:
-                rules = self._rules() + "\n답은 그대로 소리로 읽힌다. 두세 문장으로 짧게, 꾸밈 기호 없이 말하고, 자세한 설명은 부탁받을 때만 한다."
+                rules = self._rules() + "\n답은 그대로 소리로 읽힌다. 옆 사람과 이야기하듯 부드러운 구어체로 말한다. 두세 문장으로 짧게 말하고, 자세한 설명은 부탁받을 때만 한다. 글머리표·괄호·꾸밈 기호는 쓰지 않고, 숫자와 단위와 줄임말은 소리 내어 읽는 대로 한글로 쓴다."
+                first, some = True, ""
                 async for x in self.brain.ask(text, rules, called):
-                    voices.put_nowait((x, asyncio.create_task(speech.say(x))))   # 다음 문장을 받는 동안 미리 소리로 바꿈
+                    some = f"{some} {x}".strip()
+                    if first or len(some) >= 45:      # 첫 문장은 바로, 그 뒤는 몇 문장씩 묶어 한 번에 읽어야 억양이 이어짐
+                        voices.put_nowait((some, asyncio.create_task(speech.say(some))))   # 다음 문장을 받는 동안 미리 소리로 바꿈
+                        first, some = False, ""
+                if some:
+                    voices.put_nowait((some, asyncio.create_task(speech.say(some))))
             finally:
                 voices.put_nowait(None)
         job = asyncio.create_task(ask())
@@ -601,13 +622,12 @@ class Assistant:
                 self.answered = True
                 self.reply += item[0] + " "
                 if pcm:
-                    self._play(pcm)
+                    self.out.add(pcm)
                     self.state = "speaking"
             await job
         finally:
             job.cancel()
         features.memory_check(text, called)
-        self._play(b"", last=True)
         self.turn = []
         if self.state == "thinking":
             self.state = "idle"

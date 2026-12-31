@@ -32,12 +32,11 @@ class QuizRun:
     async def _say(self, *parts):
         """(글, 언어) 를 이어서 읽고 끝날 때까지 기다림."""
         b = self.bot
-        sounds = await asyncio.gather(*(speech.say(t, l) for t, l in parts))
+        sounds = await asyncio.gather(*(speech.say(t, l, exact=True) for t, l in parts))
         b.state = "speaking"
         b.reply = " ".join(t for t, _ in parts)
         for i, pcm in enumerate(sounds):
-            b._play((b"\0\0" * 5000 if i else b"") + pcm)
-        b._play(b"", last=True)
+            b.out.add((b"\0\0" * 5000 if i else b"") + pcm)
         while b.out.busy:
             b.last = time.time()
             await asyncio.sleep(0.03)

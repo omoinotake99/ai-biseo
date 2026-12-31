@@ -226,6 +226,9 @@ class Api:
             _bot.settings_changed()
         return _result(do)
 
+    def try_claude_voice(self):
+        return _result(_bot.sample)
+
     def set_brain(self, brain):
         return _result(lambda: _bot.set_brain(str(brain)))
 

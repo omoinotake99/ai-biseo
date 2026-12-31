@@ -126,7 +126,7 @@
       <div class="row"><input type="password" id="ckey" placeholder="클로드 키 붙여넣기" autocomplete="off" style="flex:1"><button class="btn primary" id="ckey_save">확인하고 저장</button><button class="btn danger" id="ckey_clear">지우기</button></div>
       <div class="row"><span class="lbl">모델</span><select data-s="claude_model"></select></div>
       <div class="row"><span class="lbl">생각 깊이<span class="hint">깊을수록 똑똑하지만 대답이 늦어집니다</span></span><select data-s="claude_effort"></select></div>
-      <div class="row"><span class="lbl">목소리<span class="hint">클로드 모드와 외국어 시험에서 씁니다</span></span><select data-s="tts_voice"></select></div>
+      <div class="row"><span class="lbl">목소리<span class="hint">속도와 톤은 🎭 성격과 목소리에서 바꿉니다. 외국어 시험은 또박또박한 한국인 목소리로 읽습니다</span></span><span class="actions"><select data-s="tts_voice"></select><button class="btn small" id="try_cvoice">🔈 들어보기</button></span></div>
       <div class="row"><span class="lbl" id="cuse"></span></div>
       <div class="row"><span class="lbl">하루 요금 한도(달러)<span class="hint">넘으면 그날은 멈춥니다. 0이면 제한 없음</span></span><input type="number" data-s="claude_daily_usd" min="0" max="100" step="0.5" style="width:90px"></div>
     </div>
@@ -321,6 +321,7 @@ $('#b_go').onclick = async () => { await act(api.board_backup()); loadBoard(); }
 // ── 설정 ──
 $('#key_save').onclick = async () => { const b = $('#key_save'); b.disabled = true; toast('키를 확인하는 중…'); if (await act(api.save_key($('#key').value), '✅ 키를 저장했습니다')) $('#key').value = ''; b.disabled = false; };
 $('#ckey_save').onclick = async () => { const b = $('#ckey_save'); b.disabled = true; toast('키를 확인하는 중…'); if (await act(api.save_claude_key($('#ckey').value), '✅ 클로드 키를 저장했습니다')) $('#ckey').value = ''; b.disabled = false; };
+$('#try_cvoice').onclick = () => act(api.try_claude_voice(), '목소리를 준비하고 있어요');
 let csure = 0;
 $('#ckey_clear').onclick = () => { if (Date.now() - csure > 4000) { csure = Date.now(); return toast('정말 지우려면 한 번 더 누르세요'); } csure = 0; act(api.clear_claude_key(), '클로드 키를 지웠습니다'); };
 let sure = 0;
