@@ -197,6 +197,9 @@ class Api:
                 quiz.fill_later()
         return _result(do)
 
+    def reset(self):
+        return _result(_bot.reset)
+
     def quiz(self):
         return quiz.status()
 
@@ -397,6 +400,7 @@ def start_tray():
         Item("말하기 시작 / 마치기", lambda: _result(_bot.toggle)),
         Item("계속 듣기", lambda: _result(_bot.toggle_hands), checked=lambda i: bool(_bot.hands)),
         Item("멈추기", lambda: _result(_bot.stop)),
+        Item("처음 상태로", lambda: _result(_bot.reset)),
         Menu.SEPARATOR,
         Item("끝내기", lambda: quit_app())))
     threading.Thread(target=_tray.run, name="tray", daemon=True).start()

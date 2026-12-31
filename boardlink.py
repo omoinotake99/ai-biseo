@@ -24,6 +24,7 @@ import screens
 
 PORT = 8770
 RATE = 24000
+BLIP, OFF = 3.0, 5.0    # 보드 소식이 끊긴 시간(초): 이보다 짧으면 와이파이가 잠깐 끊긴 것, 이보다 길면 껐다 켠 것
 LEAD = 0.45        # 보드에 미리 보내 두는 소리(초)
 BLOCK = 2400       # 0.1초
 DIM_AFTER, SLEEP_AFTER = 45, 90
@@ -80,7 +81,8 @@ class BoardLink:
         self.message = ""
         self.lock = asyncio.Lock()
         self.jobs = set()
-        self.resume = 0.0        # 계속 듣기 중에 끊긴 때 → 곧 다시 이어지면 도로 켬
+        self.resume = False      # 계속 듣기·시험 중에 끊겼음 → 곧바로 다시 이어지면 도로 켬
+        self.heard = 0.0         # 보드에서 마지막으로 소식이 온 때
         bot.link = self
         asyncio.run_coroutine_threadsafe(self._run(), bot.loop)
 
@@ -166,7 +168,7 @@ class BoardLink:
         self.speaker.buf.clear()
         self.speaker.until = 0.0
         if was and self.bot.hands == "board":
-            self.resume = time.time()
+            self.resume = True
             self.bot.resume_quiz = bool(self.bot.runner)
         if was and (self.bot.out is self.speaker or self.bot.hands == "board"):
             await self.bot._stop()
@@ -179,6 +181,7 @@ class BoardLink:
         return head[:1], await asyncio.wait_for(r.readexactly(n), 10)
 
     async def _talk(self, ip, key):
+        last = self.heard
         r, w = await asyncio.wait_for(asyncio.open_connection(ip, PORT), 2.5)
         self.writer = w
         w.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -199,8 +202,10 @@ class BoardLink:
             core.settings["board_ip"] = ip
             core.save_settings()
         self.wake()
-        if time.time() - self.resume < 60:
-            self.resume = 0.0
+        gap, resume, self.resume = time.time() - last if last else 0.0, self.resume, False
+        if gap >= OFF and self.bot.hands != "pc" and self.bot.listening != "pc" and not self.bot.runner:
+            await self.bot._reset()         # 보드를 껐다 켬 → 처음 상태로
+        elif resume and gap < BLIP:
             try:
                 if self.bot.resume_quiz:
                     await self.bot._quiz(True, "board")
@@ -222,6 +227,7 @@ class BoardLink:
     async def _listen(self, r):
         while True:
             kind, data = await self._read(r)
+            self.heard = time.time()
             if kind == b"M":
                 self.bot.board_audio(data)
             elif kind == b"b" and len(data) == 3:

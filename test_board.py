@@ -231,8 +231,29 @@ assert not a.listening, "가장자리 스침은 무시해야 함"
 print("계속 듣기 통과: 조용할 땐 전송 없음, 두 번 이어 대답, 한 번 눌러 끄기")
 put(b"K", b"\0\2")
 until(lambda: a.hands == "board")
-box["c"].close()             # 듣는 중 보드가 꺼짐
-until(lambda: not link.connected and a.state == "idle" and not a.listening and not a.hands)
-print("연결 끊김 처리 통과")
+
+
+def cut(wait):
+    """보드 연결을 끊고 wait 초 뒤 다시 붙음"""
+    old = link.writer
+    box["c"].close()
+    until(lambda: link.writer is not old)
+    time.sleep(wait)
+    threading.Thread(target=board, args=(KEY, "다시"), daemon=True).start()
+    until(lambda: link.connected, 15)
+
+
+threading.Thread(target=lambda: None).start()
+put(b"M", b"\0\0" * 480)
+time.sleep(0.1)
+cut(0)
+until(lambda: a.hands == "board", 3)
+print("와이파이가 잠깐 끊기면 계속 듣기를 이어 감")
+a.error, a.last_reply = "예전 오류", "예전 대답"
+a.brain.history.append({"role": "user", "content": "x"})
+cut(5.2)
+time.sleep(0.5)
+assert not a.hands and not a.error and not a.last_reply and not a.brain.history and a.handle is None and a.state == "idle" and not a.runner, (a.hands, a.error)
+print("보드를 껐다 켜면 처음 상태로 돌아감")
 sys.stdout.flush()
 os._exit(0)

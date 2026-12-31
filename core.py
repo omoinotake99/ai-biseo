@@ -15,7 +15,7 @@ import sounddevice as sd
 
 APP_NAME = "AI 비서"
 APP_ID = "AIBiseo"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 FEATURE_DIR = os.path.join(APP_DIR, "내 기능")

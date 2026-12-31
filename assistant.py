@@ -169,6 +169,9 @@ class Assistant:
     def stop(self):
         self._run(self._stop())
 
+    def reset(self):
+        self._run(self._reset())
+
     def quiz(self, on, where="pc"):
         self._run(self._quiz(on, where))
 
@@ -450,6 +453,14 @@ class Assistant:
         self._finish_turn()
         self.state = "idle"
 
+    async def _reset(self):
+        """막 켠 것처럼: 시험·계속 듣기·오류·하던 대화를 모두 비움. 시험 진도와 기억·메모는 그대로."""
+        await self._stop()
+        self.error = self.last_reply = self.you = self.reply = self.model = ""
+        self.handle, self.turn, self.resume_quiz, self.config_dirty = None, [], False, True
+        self.brain.history.clear()
+        features.want_brain, quiz.request = "", None
+
     async def _close(self):
         t, self.task = self.task, None
         self.fx.reset()
@@ -684,10 +695,15 @@ class Assistant:
 
     async def _watch(self):
         """말하기가 끝났는지, 너무 오래 쉬었는지 살핌."""
+        seen = ("", 0.0)
         while True:
             await asyncio.sleep(0.2)
             try:
                 now = time.time()
+                if self.error != seen[0]:
+                    seen = (self.error, now)
+                elif self.error and now - seen[1] > 20:     # 오류 안내는 20초 뒤 저절로 사라짐
+                    self.error = ""
                 if self.state == "idle" and not self.out.busy:      # 비서가 말을 마친 뒤에 할 일
                     if features.want_brain:
                         await self._set_brain(features.want_brain)
