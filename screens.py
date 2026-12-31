@@ -35,7 +35,7 @@ def character(im, d, cx, cy, s, state, t, level=0.0, who="ttoro", picture=""):
             return _mine(im, cx, cy, s, state, t, picture)
         except (OSError, ValueError):
             pass      # 그림이 없거나 깨졌으면 또로로 대신함
-    {"ddiddi": _ddiddi, "byeolkong": _byeolkong}.get(who, _ttoro)(d, cx, cy, s, state, t, level)
+    {"ddiddi": _ddiddi, "byeolkong": _byeolkong, "buki": _buki}.get(who, _ttoro)(d, cx, cy, s, state, t, level)
 
 
 def _mine(im, cx, cy, s, state, t, path):
@@ -117,6 +117,41 @@ def _byeolkong(d, cx, cy, s, state, t, level):
     if state == "idle":
         k = (t * 0.5) % 1
         d.text((cx + s * (0.75 + 0.2 * k), cy - s * (0.75 + 0.3 * k)), "z", font=font(int(s * (0.24 + 0.14 * k)), True), fill=(170, 190, 215), anchor="mm")
+
+
+def _buki(d, cx, cy, s, state, t, level):
+    """부키: 클로드 모드의 책 읽는 부엉이. 남보라 몸, 둥근 안경, 노란 책갈피."""
+    cy += math.sin(t * (6 if state == "speaking" else 1.8)) * s * 0.03
+    body, dark, belly, gold = (126, 112, 206), (82, 70, 156), (226, 220, 250), (250, 200, 90)
+    w = max(2, int(s * 0.05))
+    for side in (-1, 1):      # 귀깃과 날개
+        d.polygon([(cx + side * s * 0.3, cy - s * 0.82), (cx + side * s * 0.86, cy - s * 1.14), (cx + side * s * 0.82, cy - s * 0.42)], fill=dark)
+        flap = math.sin(t * 8) * s * 0.1 if state == "speaking" else 0
+        d.ellipse((cx + side * s * 0.92 - s * 0.24, cy - s * 0.2 - flap, cx + side * s * 0.92 + s * 0.24, cy + s * 0.62 - flap), fill=dark)
+        d.ellipse((cx + side * s * 0.3 - s * 0.16, cy + s * 0.8, cx + side * s * 0.3 + s * 0.16, cy + s * 0.98), fill=gold)
+    d.ellipse((cx - s * 0.96, cy - s * 0.95, cx + s * 0.96, cy + s * 0.92), fill=body, outline=dark, width=w)
+    d.ellipse((cx - s * 0.56, cy + s * 0.12, cx + s * 0.56, cy + s * 0.86), fill=belly)
+    for i in range(3):
+        for j in range(3 - i % 2):
+            x, y = cx + (j - (2 - i % 2) / 2) * s * 0.26, cy + s * (0.42 + i * 0.13)
+            d.arc((x - s * 0.08, y - s * 0.08, x + s * 0.08, y + s * 0.06), 20, 160, fill=body, width=w)
+    ey, blink = cy - s * 0.2, state in ("idle", "waiting", "speaking") and (t % 4.0) < 0.16
+    dx, dy = (s * 0.07, -s * 0.08) if state == "thinking" else (0, 0)
+    for side in (-1, 1):
+        x, r = cx + side * s * 0.38, s * 0.32
+        d.ellipse((x - r, ey - r, x + r, ey + r), fill=(255, 255, 255), outline=gold, width=w + 1)
+        if blink:
+            d.line((x - r * 0.5, ey, x + r * 0.5, ey), fill=INK, width=w)
+        else:
+            p = r * (0.52 if state == "listening" else 0.44)
+            d.ellipse((x - p + dx, ey - p + dy, x + p + dx, ey + p + dy), fill=INK)
+            d.ellipse((x + dx, ey - p * 0.7 + dy, x + p * 0.6 + dx, ey - p * 0.1 + dy), fill=(255, 255, 255))
+    d.line((cx - s * 0.07, ey, cx + s * 0.07, ey), fill=gold, width=w + 1)
+    o = s * (0.1 * abs(math.sin(t * 9)) if state == "speaking" else 0.05 * level if state == "listening" else 0)
+    by = cy + s * 0.08
+    d.polygon([(cx - s * 0.11, by), (cx + s * 0.11, by), (cx, by + s * 0.1)], fill=gold)
+    if o:
+        d.polygon([(cx - s * 0.08, by + s * 0.05 + o), (cx + s * 0.08, by + s * 0.05 + o), (cx, by + s * 0.15 + o)], fill=(222, 160, 52))
 
 
 def preview(who, picture=""):

@@ -167,6 +167,7 @@ class BoardLink:
         self.speaker.until = 0.0
         if was and self.bot.hands == "board":
             self.resume = time.time()
+            self.bot.resume_quiz = bool(self.bot.runner)
         if was and (self.bot.out is self.speaker or self.bot.hands == "board"):
             await self.bot._stop()
 
@@ -201,7 +202,10 @@ class BoardLink:
         if time.time() - self.resume < 60:
             self.resume = 0.0
             try:
-                await self.bot.set_hands("board")
+                if self.bot.resume_quiz:
+                    await self.bot._quiz(True, "board")
+                else:
+                    await self.bot.set_hands("board")
             except core.Refused as e:        # 하루 한도 등 → 연결은 그대로 두고 안내만
                 self.bot.error = str(e)
         jobs = [asyncio.create_task(self._paint(w)), asyncio.create_task(self._pump(w)), asyncio.create_task(self._listen(r))]
@@ -261,6 +265,8 @@ class BoardLink:
         asleep = time.time() - self.last_used > DIM_AFTER and self.bot.state == "idle" and not self.bot.hands
         self.wake()
         self.bot.error = ""
+        if self.bot.runner:
+            return       # 시험은 가운데 단추로만 멈춤
         if self.bot.hands and self.bot.state not in ("speaking", "thinking"):
             return       # 계속 듣기는 가운데 단추로만 끔
         if asleep:   # 어두울 때 첫 터치는 화면만 켬
@@ -322,7 +328,7 @@ class BoardLink:
         if now < self.toast[0]:
             return self.toast[1]
         if self.bot.state == "speaking":
-            return self.bot.reply
+            return "" if quiz.active else self.bot.reply
         return self.bot.last_reply if quiet < 15 and not quiz.active else ""
 
     async def _paint(self, w):
@@ -337,7 +343,7 @@ class BoardLink:
             im = await asyncio.to_thread(
                 screens.render, "waiting" if b.hands and b.state == "idle" else b.state, self._caption(now, quiet), core.settings["name"],
                 b.level, now - t0, self.battery, self.charging, b.error if quiet < 15 else "", sleeping,
-                core.settings["character"], core.PICTURE, quiz.card())
+                "buki" if core.settings["brain"] == "claude" else core.settings["character"], core.PICTURE, quiz.card())
             new = screens.rgb565(im)
             self._send_diff(new)
             if bright != self.bright:

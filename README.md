@@ -11,7 +11,8 @@ The app's interface is in Korean.
 - **Weather and search:** Google Search, Open-Meteo, news and Wikipedia
 - **PC control:** open apps and sites, volume and media keys, windows, find and open files, screenshots
   (deleting files, installing software and shutting down are left out on purpose)
-- **Language quiz:** 20 words plus a sentence each, no repeats, missed items come back in a later round
+- **Two brains:** Gemini Live or Claude; just say "클로드 모드로 바꿔 줘" to switch
+- **Language quiz:** 20 words, four questions each (word → meaning, sentence → meaning, meaning → word, meaning → sentence); no repeats, missed words come back later
 - **Memory, notes, reminders**
 - **Personalise:** voice, speed, pitch, tone, three original board characters or your own picture
 - **Extend:** drop one Python file into a folder to add a feature
@@ -45,6 +46,8 @@ Key parts: ESP32-S3R8 (16 MB flash, 8 MB PSRAM) · 1.54" 240×240 LCD (ST7789) �
 2. Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and paste it in Settings (⚙️).
    Free-tier conversations may be used by Google to improve its products.
 
+**Claude mode (optional):** add a [Claude API key](https://platform.claude.com/) in Settings. It is billed separately from a Claude subscription, and a daily spending limit is built in ($1 by default). Speech is recognised on the PC (a one-time 190 MB download) and spoken with Edge voices.
+
 ## Board (optional)
 In the 📟 board page, over USB: **1. back up the original flash → 2. install the firmware → 3. save Wi-Fi** (2.4 GHz only).
 The stock apps are erased, and the backup restores them. A backup can contain your Wi-Fi password, so keep it private.
@@ -53,7 +56,8 @@ Middle button: once to talk, twice for hands-free, hold 3 s for power. Side butt
 
 ## Privacy
 - The key is encrypted by Windows and stays on this PC, as do notes, memories and quiz records.
-- Your speech, saved memories and tool results (such as file names and window titles) are sent to Google to produce answers.
+- **Gemini mode:** your speech, saved memories and tool results (such as file names and window titles) are sent to Google to produce answers.
+- **Claude mode and the quiz:** audio stays on the PC; the transcript goes to Anthropic or Google, and text to be spoken goes to Microsoft's Edge voice service.
 - In hands-free mode the PC detects speech locally and sends nothing while it is quiet.
 - Board and PC authenticate each other, but **audio on your home Wi-Fi is not encrypted**. Do not use it on public networks.
 

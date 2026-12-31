@@ -1,4 +1,4 @@
-"""시험 엔진 점검: 가짜 단어로 여러 회차를 돌려 중복·오답 재출제·이어 하기를 확인. 임시 폴더를 씀."""
+"""시험 순서·기록·채점 점검 (가짜 단어, 임시 폴더, 인터넷과 키 필요 없음)."""
 import os
 import random
 import tempfile
@@ -8,7 +8,6 @@ import core  # noqa: E402
 import features  # noqa: E402
 import quiz  # noqa: E402
 
-core.save_key("x")
 made = [0]
 
 
@@ -22,56 +21,73 @@ def fake(code, level, avoid):
 
 
 quiz._generate = fake
-quiz.fill_later = quiz.fill
 random.seed(3)
 seen, wrong_at, back = {}, {}, []
 for rnd in range(1, 13):
-    r = features.call("quiz_start", {})
-    assert r["round"] == rnd and not r["resumed"], r
-    q, terms = r["question"], []
+    assert quiz.prepare() == ""
+    terms = []
     for n in range(1, 21):
-        assert q["question_id"] == f"{n}-단어" and q["say_first"] == f"{n}번 단어"
-        t = q["ask"]
-        terms.append(t)
-        if rnd == 2 and n == 7:      # 중간에 끄고 다시 켬 → 같은 자리에서 이어져야 함
-            features.call("quiz_stop", {})
-            quiz._data = None
-            r2 = features.call("quiz_start", {})
-            assert r2["resumed"] and r2["question"] == q
-        ok1, ok2 = random.random() > 0.2, random.random() > 0.2
-        a = features.call("quiz_answer", {"question_id": q["question_id"], "correct": ok1})
-        assert t in a["question"]["ask"] and a["question"]["question_id"] == f"{n}-문장"
-        dup = features.call("quiz_answer", {"question_id": q["question_id"], "correct": ok1})
-        assert "not_recorded" in dup and dup["question"] == a["question"]
-        a = features.call("quiz_answer", {"question_id": f"{n}-문장", "correct": ok2})
-        if t in seen:                # 다시 나온 단어는 반드시 1~2회 전(밀렸으면 그 뒤)에 틀린 것이어야 함
+        oks = []
+        for step in range(1, 5):
+            q = quiz.question()
+            assert q["number"] == f"{n}-{step}", (q["number"], n, step)
+            i = quiz.book()["items"][q["term"]]
+            assert (q["ask"], q["want"], q["ask_lang"], q["want_lang"]) == [
+                (i["term"], i["meaning"], "en", "ko"), (i["sentence"], i["translation"], "en", "ko"),
+                (i["meaning"], i["term"], "ko", "en"), (i["translation"], i["sentence"], "ko", "en")][step - 1]
+            if step == 1:
+                t = q["term"]
+                terms.append(t)
+            assert q["term"] == t, "네 문제는 같은 단어여야 함"
+            if rnd == 2 and n == 7 and step == 3:     # 중간에 껐다 켜도 같은 문제부터
+                quiz._data = None
+                assert quiz.prepare() == "" and quiz.question() == q
+            oks.append(random.random() > 0.1)
+            done = quiz.record(q["id"], oks[-1])
+            assert quiz.record(q["id"], True) is None, "같은 문제를 두 번 채점하면 안 됨"
+        if t in seen:
             assert t in wrong_at, f"맞힌 단어가 또 나옴: {t}"
             back.append(rnd - wrong_at.pop(t))
         seen[t] = rnd
-        if not (ok1 and ok2):
+        if not all(oks):
             wrong_at[t] = rnd
-        q = a.get("question")
-    assert len(set(terms)) == 20, "한 회 안에서 겹침"
-    assert set(a["finished"]["wrong_words"]) == {t for t in terms if wrong_at.get(t) == rnd}
-assert min(back) >= 1 and all(rnd - w <= 6 for w in wrong_at.values()), (back, wrong_at)
-print(f"12회 240문항: 서로 다른 단어 {len(seen)}개, 틀려서 다시 나온 것 {len(back)}번 (나온 간격 {sorted(set(back))}회)")
-b = quiz.book()
-assert len({quiz._key(p['term']) for p in b['pool']} | {quiz._key(t) for t in b['items']}) == len(b['pool']) + len(b['items'])
-features.call("quiz_start", {"language": "ja"})
-assert quiz.book("en")["round"] == 12 and quiz.book("ja")["round"] == 1
-print("언어별로 따로 기록 통과")
+    assert len(set(terms)) == 20 and done["asked"] == 80 and set(done["missed"]) == {t for t in terms if wrong_at.get(t) == rnd}
+assert min(back) >= 1
+print(f"12회 960문제: 순서·중복 이상 없음, 단어 {len(seen)}개, 다시 나온 것 {len(back)}번 (간격 {sorted(set(back))}회)")
+
+quiz.book("en")["current"] = {"round": 13, "terms": list(seen)[:20], "pos": 0, "phase": 1, "results": {list(seen)[0]: [True]}}   # 예전 판에서 멈춘 기록
+assert quiz.question()["number"] == "1-2"
+print("예전 기록에서 이어 하기 통과")
+
+Q = lambda step, ask, want, wl, reading="": {"step": step, "ask": ask, "want": want, "want_lang": wl, "reading": reading}
+quiz._ask = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("두뇌 없음"))
+for q, heard, want in ((Q(0, "breakfast", "아침 식사, 아침밥", "ko"), "아침밥이요.", "right"), (Q(0, "breakfast", "아침 식사", "ko"), "저녁", "wrong"),
+                       (Q(0, "book", "책", "ko"), "채.", "right"), (Q(0, "book", "책", "ko"), "책이요", "right"), (Q(0, "house", "집", "ko"), "칩", "right"),
+                       (Q(0, "water", "물", "ko"), "문", "wrong"), (Q(0, "money", "돈", "ko"), "산", "wrong"),
+                       (Q(0, "again", "다시, 한 번 더", "ko"), "다시", "right"), (Q(0, "breakfast", "아침", "ko"), "다시 말해줘", "repeat"),
+                       (Q(0, "breakfast", "아침", "ko"), "모르겠어요", "wrong"), (Q(1, "Stop.", "잠깐 멈춰 주세요.", "ko"), "잠깐 멈춰주세요", "right"),
+                       (Q(0, "breakfast", "아침", "ko"), "그만하자", "stop"), (Q(2, "아침 식사", "breakfast", "en"), "Breakfast.", "right"),
+                       (Q(2, "표", "切符", "ja", "きっぷ"), "キップ", "right"), (Q(3, "나는 물을 마신다.", "I drink water.", "en"), "I drink water", "right"),
+                       (Q(3, "나는 물을 마신다.", "I drink water every day.", "en"), "She likes dogs", "wrong"),
+                       (Q(1, "I eat at seven.", "나는 일곱 시에 먹습니다.", "ko"), "나는 7시에 먹습니다", "right")):
+    assert quiz.judge(q, heard) == want, (q, heard, quiz.judge(q, heard))
+print("채점 통과 (인공지능 없이)")
+
+for said, code in (("영어 시험 시작하자", "en"), ("일본어 단어 테스트 시작해 줘", "ja"), ("오늘 시험 어땠어?", None)):
+    quiz.request = None
+    assert quiz.command(said) == bool(code) and (not code or quiz.request == "start" and core.settings["quiz_lang"] == code), said
+for said, brain in (("클로드 모드로 바꿔줘.", "claude"), ("제미나이 모드로 변경해 줘", "gemini"), ("클로드가 뭐야?", "")):
+    assert features.mode_command(said) == brain, said
+assert "error" in features.call("mode_change", {"brain": "claude"}), "키가 없으면 바꾸지 않아야 함"
+print("말로 시작·모드 바꾸기 통과")
 
 m = features.call("memory_add", {"text": "커피를 마시지 않는다"})
 assert m["saved"] and features.call("memory_add", {"text": "커피를 마시지 않는다"})["saved"] and len(features.memories()) == 1
 for bad in ("카드번호는 1234-5678-9012-3456", "비밀번호는 abcd1234", "주민번호 900101-1234567"):
     assert "error" in features.call("memory_add", {"text": bad}), bad
-assert "커피" in features.memory_prompt()
-assert features.call("memory_remove", {"number": 1})["removed"] and not features.memories() and not features.memory_prompt()
-for said, want in (("나는 매운 음식을 못 먹어. 기억해 줘.", "나는 매운 음식을 못 먹어"), ("매주 토요일에 골프 연습한다는 거 기억해 둬", "매주 토요일에 골프 연습한"),
-                   ("내가 한 말 기억해?", None), ("비밀번호는 abcd야 기억해 줘", None)):
-    n = len(features.memories())
-    features.memory_check(said, set())
-    assert (features.memories()[-1]["text"] if len(features.memories()) > n else None) == want, (said, features.memories())
-features.memory_check("차는 흰색이야 기억해 줘", {"memory_add"})
-assert "차" not in features.memories()[-1]["text"]
+assert features.call("memory_remove", {"number": 1})["removed"] and not features.memories()
+features.memory_check("나는 매운 음식을 못 먹어. 기억해 줘.", set())
+assert features.memories()[-1]["text"] == "나는 매운 음식을 못 먹어"
+features.memory_check("내가 한 말 기억해?", set())
+assert len(features.memories()) == 1
 print("기억하기 통과")

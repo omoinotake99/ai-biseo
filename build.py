@@ -13,7 +13,7 @@ ICON = os.path.join(HERE, "assets", "icon.ico")
 WORK = os.path.join(HERE, "build")
 
 
-PARTS = ("esptool", "pystray", "pywebview", "google-genai", "webrtcvad-wheels", "sounddevice", "pyserial", "pillow", "numpy")   # 라이선스 원문을 함께 넣을 부품
+PARTS = ("esptool", "pystray", "pywebview", "google-genai", "webrtcvad-wheels", "sounddevice", "pyserial", "pillow", "numpy", "anthropic", "edge-tts", "soundfile", "pywhispercpp")   # 라이선스 원문을 함께 넣을 부품
 
 
 def make_icon():
@@ -41,7 +41,7 @@ def main():
     make_icon()
     pyi("--name", APP_ID, "--add-data", f"{HERE}\\ui;ui", "--add-data", f"{ICON};assets", "--add-data", f"{HERE}\\firmware;firmware",
         "--collect-data", "webview", "--collect-binaries", "webview", "--hidden-import", "pystray._win32",
-        "--collect-all", "esptool", *[a for n in PARTS for a in ("--copy-metadata", n)], "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "scipy",
+        "--collect-all", "esptool", "--collect-all", "pywhispercpp", "--collect-binaries", "_pywhispercpp", "--collect-all", "soundfile", "--collect-data", "_soundfile_data", *[a for n in PARTS for a in ("--copy-metadata", n)], "--exclude-module", "tkinter", "--exclude-module", "matplotlib", "--exclude-module", "scipy",
         os.path.join(HERE, "app.py"))
     out = os.path.join(WORK, "dist", APP_ID)
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "README.ko.md"):

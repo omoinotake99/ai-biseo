@@ -4,6 +4,7 @@
   AIBiseo.exe --tray     창 없이 알림 영역에서만 (자동 실행용)
   AIBiseo.exe --selftest [결과 파일]
 """
+import asyncio
 import base64
 import ctypes
 import datetime
@@ -24,10 +25,12 @@ if len(sys.argv) > 2 and sys.argv[1] == "--esptool":  # 보드 백업용으로 �
 import assistant
 import board
 import boardlink
+import claude
 import core
 import features
 import quiz
 import screens
+import speech
 
 kernel32, user32 = ctypes.windll.kernel32, ctypes.windll.user32
 kernel32.CreateEventW.restype = ctypes.c_void_p
@@ -91,7 +94,8 @@ def _result(fn):
 
 
 SAFE = ("model", "voice", "name", "user_title", "persona", "search", "input_device", "output_device",
-        "volume", "daily_limit", "close_to_tray", "speed", "pitch", "mood", "region", "patience", "character", "quiz_lang", "quiz_level")
+        "volume", "daily_limit", "close_to_tray", "speed", "pitch", "mood", "region", "patience", "character", "quiz_lang", "quiz_level",
+        "quiz_wait", "claude_model", "claude_effort", "claude_daily_usd", "tts_voice")
 RECONNECT = ("model", "voice", "name", "user_title", "persona", "search", "output_device", "mood", "region")
 
 
@@ -122,7 +126,8 @@ class Api:
     def init(self):
         s = core.settings
         return {"version": core.VERSION, "settings": {k: s[k] for k in SAFE}, "models": core.MODELS, "moods": core.MOODS, "voices": core.VOICES,
-                "langs": list(quiz.LANGS.items()), "levels": quiz.LEVELS, "inputs": core.devices("input"),
+                "langs": list(quiz.LANGS.items()), "levels": quiz.LEVELS,
+                "claude_models": [(k, v[0]) for k, v in claude.MODELS.items()], "efforts": claude.EFFORTS, "tts_voices": speech.VOICES, "inputs": core.devices("input"),
                 "outputs": core.devices("output"), "autostart": autostart_on(), "has_key": bool(core.load_key())}
 
     def state(self):
@@ -131,6 +136,7 @@ class Api:
         listen, speak = core.usage_today()
         return {"hands": _bot.hands, "state": _bot.state, "error": _bot.error, "level": _bot.level, "you": _bot.you, "reply": _bot.reply,
                 "name": core.settings["name"], "has_key": bool(core.settings["key_enc"]), "history": list(core.history),
+                "brain": core.settings["brain"], "has_claude": bool(core.settings["claude_key_enc"]), "claude_usd": claude.today(), "progress": speech.progress,
                 "listen": listen, "speak": speak, "volume": core.settings["volume"]}
 
     def talk(self):
@@ -168,14 +174,21 @@ class Api:
                 raise core.Refused("모르는 말투예요.")
             if "character" in new and new["character"] not in [c[0] for c in screens.CHARACTERS] + ["mine"]:
                 raise core.Refused("모르는 캐릭터예요.")
+            for k, ok in (("claude_model", claude.MODELS), ("claude_effort", dict(claude.EFFORTS)), ("tts_voice", dict(speech.VOICES))):
+                if k in new and new[k] not in ok:
+                    raise core.Refused("고를 수 없는 값이에요.")
+            if "claude_daily_usd" in new:
+                new["claude_daily_usd"] = max(0.0, min(100.0, float(new["claude_daily_usd"])))
+            if "quiz_wait" in new:
+                new["quiz_wait"] = max(2.0, min(10.0, float(new["quiz_wait"])))
             if "patience" in new:
                 new["patience"] = max(0.8, min(4.0, float(new["patience"])))
             if "daily_limit" in new:
                 new["daily_limit"] = max(0, min(600, int(new["daily_limit"])))
             if new.get("quiz_lang", "en") not in quiz.LANGS or new.get("quiz_level", "초급") not in quiz.LEVELS:
                 raise core.Refused("모르는 언어나 수준이에요.")
-            if "quiz_lang" in new:
-                quiz.stop()
+            if ("quiz_lang" in new or "quiz_level" in new) and _bot.runner:
+                raise core.Refused("시험을 멈춘 뒤에 바꿔 주세요.")
             if any(k in new and new[k] != s[k] for k in RECONNECT):
                 _bot.settings_changed()
             s.update(new)
@@ -191,11 +204,7 @@ class Api:
         """화면의 시작·멈춤 단추. 보드가 연결돼 있으면 보드에서 진행."""
         def do():
             where = "board" if _link.connected else "pc"
-            if on:
-                _bot.say("외국어 시험을 시작하거나 이어서 해 줘.", where)
-            else:
-                quiz.stop()
-                _bot.stop()
+            _bot.quiz(bool(on), where)
         return _result(do)
 
     def save_key(self, key):
@@ -212,6 +221,31 @@ class Api:
                 core.save_settings()
                 raise
             _bot.settings_changed()
+        return _result(do)
+
+    def set_brain(self, brain):
+        return _result(lambda: _bot.set_brain(str(brain)))
+
+    def save_claude_key(self, key):
+        def do():
+            old, k = core.settings["claude_key_enc"], str(key or "").strip()
+            if not k:
+                raise core.Refused("키를 붙여 넣어 주세요.")
+            core.save_secret("claude_key_enc", k)
+            try:
+                asyncio.run(claude.check())
+            except Exception as e:
+                core.settings["claude_key_enc"] = old   # 안 되는 키는 저장하지 않음
+                core.save_settings()
+                raise core.Refused(claude.friendly(e) or f"키를 확인하지 못했어요: {type(e).__name__}")
+            speech.prepare_later()
+        return _result(do)
+
+    def clear_claude_key(self):
+        def do():
+            if core.settings["brain"] == "claude":
+                raise core.Refused("먼저 제미나이 모드로 바꿔 주세요.")
+            core.save_secret("claude_key_enc", "")
         return _result(do)
 
     def clear_key(self):
@@ -295,7 +329,8 @@ class Api:
 
     def open(self, what):
         dirs = {"data": core.APP_DIR, "features": core.FEATURE_DIR, "backups": core.BACKUP_DIR}
-        urls = {"key": "https://aistudio.google.com/apikey", "usage": "https://aistudio.google.com/usage"}
+        urls = {"key": "https://aistudio.google.com/apikey", "usage": "https://aistudio.google.com/usage",
+                "spend": "https://aistudio.google.com/spend", "claude": "https://platform.claude.com/"}
         if what in dirs:
             os.startfile(dirs[what])
         elif what in urls:
@@ -408,6 +443,9 @@ def selftest():
     t("시간 기능", lambda: features.call("get_time", {})["now"])
     t("소리 장치", lambda: f"마이크 {len(core.devices('input'))}개, 스피커 {len(core.devices('output'))}개")
     t("보드 도구", tools)
+    t("클로드 연결 부품", lambda: "기능 %d개" % len(claude.Brain().tools()))
+    t("목소리 부품", lambda: "%d바이트" % len(asyncio.run(speech.say("시험"))))
+    t("음성 인식", lambda: repr(speech.hear(assistant.to16k_bytes(asyncio.run(speech.say("안녕하세요"))))) if speech.ready() else "파일은 처음 쓸 때 받음")
     t("보드 프로그램", lambda: board.firmware_version() or 1 / 0)
     t("보드 화면", lambda: None if screens.render("speaking", "시험").size == (240, 240) else 1 / 0)
     t("보드", lambda: board.port() or "연결 안 됨")
@@ -455,6 +493,8 @@ def main():
     threading.Thread(target=reminder_loop, daemon=True).start()
     if core.settings["features"].get("quiz"):
         quiz.fill_later()
+    if core.settings["brain"] == "claude" or speech.ready():
+        speech.prepare_later()
     # pywebview 기본 번호(42001)는 도깨비 목소리·발표자막과 겹쳐 남의 화면이 뜸 → 빈 번호를 골라 씀
     with socket.socket() as sk:
         sk.bind(("127.0.0.1", 0))

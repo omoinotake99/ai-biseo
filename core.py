@@ -15,7 +15,7 @@ import sounddevice as sd
 
 APP_NAME = "AI 비서"
 APP_ID = "AIBiseo"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 FEATURE_DIR = os.path.join(APP_DIR, "내 기능")
@@ -57,6 +57,14 @@ DEFAULTS = {
     "region": "서울",
     "character": "ttoro",
     "quiz_lang": "en",
+    "quiz_wait": 3.0,        # 문제를 읽은 뒤 대답을 기다리는 시간(초)
+    "brain": "gemini",       # 두뇌: gemini · claude
+    "claude_key_enc": "",
+    "claude_model": "claude-opus-5-5",
+    "claude_effort": "low",
+    "claude_daily_usd": 1.0,  # 클로드 하루 요금 한도(달러). 0 = 제한 없음
+    "claude_usage": {},
+    "tts_voice": "ko-KR-SunHiNeural",
     "quiz_level": "초급",
     "patience": 1.8,         # 계속 듣기: 말이 이만큼(초) 끊기면 대답
     "features": {"time": True, "weather": True, "web": True, "pc": True, "memory": True, "quiz": True, "memo": True, "reminder": True},

@@ -177,7 +177,7 @@ BUILTIN = [
          "parameters": _obj({"text": {"type": "STRING"}}, ["text"])},
         {"name": "memory_list", "description": "기억하고 있는 것 목록", "parameters": _obj({})},
         {"name": "memory_remove", "description": "기억을 지움. 먼저 memory_list 로 번호를 확인", "parameters": _obj({"number": {"type": "NUMBER"}}, ["number"])}]},
-    {"id": "quiz", "name": "🔤 외국어 시험", "desc": "“영어 시험 시작하자”. 단어와 문장을 20개씩 묻고, 틀린 것은 다음에 다시 냅니다", "run": quiz.run, "tools": quiz.TOOLS},
+    {"id": "quiz", "name": "🔤 외국어 시험", "desc": "“영어 시험 시작하자”. 단어 20개를 네 가지 방법으로 묻고, 틀린 것은 다음에 다시 냅니다", "run": quiz.run, "tools": quiz.TOOLS},
     {"id": "pc", "name": "🖥️ PC 다루기", "desc": "“유튜브에서 재즈 틀어 줘”, “엑셀 열어 줘”, “PC 소리 줄여”, “견적서 파일 찾아 줘”. 파일 삭제, 설치, PC 끄기는 할 수 없습니다",
      "run": pc.run, "tools": pc.TOOLS},
     {"id": "weather", "name": "🌤️ 날씨", "desc": "오늘과 일주일 날씨. 키와 요금이 필요 없는 Open-Meteo 를 씁니다", "run": _weather, "tools": [
@@ -213,6 +213,33 @@ TOOLS = [{
 def run(name, args):
     return {"result": random.randint(1, int(args.get("sides") or 6))}
 '''
+
+# ── 두뇌 바꾸기 (끌 수 없는 기본 기능) ──
+BRAINS = {"claude": "클로드", "gemini": "제미나이"}
+MODE = re.compile(r"(클로드|클로드드|클라우드|크로드|제미나이|재미나이|제미니|잼미나이)\s*(모드)?\s*(으로|로)?\s*(바꿔|바꾸|변경|전환|켜)")
+want_brain = ""      # 다음에 쉴 때 바꿀 두뇌
+
+
+def ask_brain(brain):
+    global want_brain
+    if brain not in BRAINS:
+        return {"error": "claude 또는 gemini"}
+    if brain == core.settings["brain"]:
+        return {"ok": True, "note": f"이미 {BRAINS[brain]} 모드라고 말할 것"}
+    if not core.load_secret("claude_key_enc" if brain == "claude" else "key_enc"):
+        return {"error": f"{BRAINS[brain]} 키가 없음. AI 비서 설정에서 키를 넣어 달라고 말할 것"}
+    want_brain = brain
+    return {"ok": True, "note": f"{BRAINS[brain]} 모드로 바꾼다고만 짧게 말할 것"}
+
+
+def mode_command(text):
+    """'클로드 모드로 바꿔 줘' → 바꿀 두뇌"""
+    m = MODE.search(text)
+    return "" if not m else "claude" if m.group(1)[0] in "클크" else "gemini"
+
+
+MODE_TOOL = {"name": "mode_change", "description": "비서의 두뇌를 바꾼다. '클로드 모드로 바꿔 줘', '제미나이 모드로 바꿔 줘' 라고 하면 부른다.",
+             "parameters": _obj({"brain": {"type": "STRING", "enum": list(BRAINS)}}, ["brain"])}
 
 _loaded = {}   # 파일 이름 → (수정 시각, 기능)
 errors = {}
@@ -273,7 +300,7 @@ def active():
 
 
 def declarations():
-    seen, out = set(), []
+    seen, out = {MODE_TOOL["name"]}, [MODE_TOOL]
     for f in active():
         for t in f["tools"]:
             if t["name"] not in seen:  # 이름이 겹치면 먼저 있던 기능이 우선
@@ -283,6 +310,8 @@ def declarations():
 
 
 def call(name, args):
+    if name == MODE_TOOL["name"]:
+        return ask_brain((args or {}).get("brain", ""))
     for f in active():
         if any(t["name"] == name for t in f["tools"]):
             try:

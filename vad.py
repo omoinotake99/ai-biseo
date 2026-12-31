@@ -16,6 +16,10 @@ def to16k(x):
     return np.stack(((2 * x[:, 0] + x[:, 1]) / 3, (x[:, 1] + 2 * x[:, 2]) / 3), axis=1).ravel()
 
 
+def to16k_bytes(pcm):
+    return to16k(np.frombuffer(pcm, dtype="<i2").astype(np.float32)).astype("<i2").tobytes()
+
+
 class Vad:
     def __init__(self):
         self.v = webrtcvad.Vad(2)

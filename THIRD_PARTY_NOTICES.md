@@ -8,6 +8,10 @@
 | pystray | LGPL-3.0 | 알림 영역 아이콘 |
 | pywebview | BSD-3-Clause | 창 |
 | google-genai | Apache-2.0 | 제미나이 연결 |
+| anthropic | MIT | 클로드 연결 |
+| pywhispercpp, whisper.cpp | MIT | PC 안 음성 인식 (모델 파일은 처음 쓸 때 내려받음, MIT) |
+| edge-tts | LGPL-3.0 | 목소리 |
+| soundfile, libsndfile | BSD-3-Clause / LGPL-2.1 | 소리 풀기 |
 | webrtcvad-wheels | MIT (WebRTC: BSD-3-Clause) | 말소리 감지 |
 | sounddevice (PortAudio) | MIT | 마이크·스피커 |
 | pyserial | BSD-3-Clause | USB 연결 |
@@ -17,4 +21,4 @@
 | arduino-esp32, ESP-IDF | LGPL-2.1 / Apache-2.0 | 보드 프로그램 |
 | `board_fw/**/es8311*`, `es7210*` | Apache-2.0, © Espressif Systems (Wire 용으로 고친 Waveshare 예제판) | 보드 소리 칩 |
 
-인터넷 서비스: Google Gemini API, Open-Meteo(CC BY 4.0, 비상업용 무료), Google 뉴스 RSS, 위키백과(CC BY-SA 4.0). 각 서비스의 이용 조건을 따릅니다.
+인터넷 서비스: Google Gemini API, Claude API, Microsoft Edge 읽어주기, Open-Meteo(CC BY 4.0, 비상업용 무료), Google 뉴스 RSS, 위키백과(CC BY-SA 4.0). 각 서비스의 이용 조건을 따릅니다.
