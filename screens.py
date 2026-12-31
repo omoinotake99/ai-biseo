@@ -25,7 +25,8 @@ def font(size, bold=False):
     return _fonts[key]
 
 
-CHARACTERS = [("ttoro", "또로", "새싹이 난 물방울"), ("ddiddi", "띠띠", "안테나 달린 꼬마 로봇"), ("byeolkong", "별콩", "졸음 많은 아기 별")]
+CHARACTERS = [("ttoro", "또로", "새싹이 난 물방울"), ("ddiddi", "띠띠", "안테나 달린 꼬마 로봇"), ("byeolkong", "별콩", "졸음 많은 아기 별"),
+              ("buki", "부키", "안경 쓴 책벌레 부엉이")]
 _picture = (None, 0, None)   # 사용자가 넣은 그림 (경로, 시각, 그림)
 
 
@@ -120,7 +121,7 @@ def _byeolkong(d, cx, cy, s, state, t, level):
 
 
 def _buki(d, cx, cy, s, state, t, level):
-    """부키: 클로드 모드의 책 읽는 부엉이. 남보라 몸, 둥근 안경, 노란 책갈피."""
+    """부키: 책 읽는 부엉이. 남보라 몸, 둥근 안경, 노란 책갈피."""
     cy += math.sin(t * (6 if state == "speaking" else 1.8)) * s * 0.03
     body, dark, belly, gold = (126, 112, 206), (82, 70, 156), (226, 220, 250), (250, 200, 90)
     w = max(2, int(s * 0.05))
@@ -245,7 +246,7 @@ def battery_percent(mv):
     return int(np.interp(mv, [a for a, _ in table], [b for _, b in table]))
 
 
-def render(state="idle", caption="", name="비서", level=0.0, t=0.0, battery=None, charging=False, error="", sleeping=False, who="ttoro", picture="", card=None):
+def render(state="idle", caption="", name="비서", level=0.0, t=0.0, battery=None, charging=False, error="", sleeping=False, who="ttoro", picture="", card=None, brain=""):
     im = Image.new("RGB", (W * K, W * K), BG if not sleeping else (0, 0, 0))
     d = ImageDraw.Draw(im)
     now = datetime.datetime.now()
@@ -263,6 +264,8 @@ def render(state="idle", caption="", name="비서", level=0.0, t=0.0, battery=No
     character(im, d, W, cy + (8 if not text else 0), s, state, t, level, who, picture)
     d.text((22, 16), name, font=font(28, True), fill=(200, 215, 228))
     d.text((W * K - 22, 16), now.strftime("%H:%M"), font=font(28), fill=(200, 215, 228), anchor="ra")
+    if brain:      # 오른쪽 아래에 작게: 지금 두뇌
+        d.text((W * K - 18, W * K - 10), brain, font=font(20), fill=(120, 142, 162), anchor="rs")
     if battery is not None:
         x, y = W * K - 172, 23
         d.rounded_rectangle((x, y, x + 46, y + 23), 5, outline=(120, 140, 158), width=3)
@@ -290,7 +293,7 @@ def render(state="idle", caption="", name="비서", level=0.0, t=0.0, battery=No
     else:
         hint = {"waiting": "계속 듣는 중 · 말씀하세요", "idle": "화면을 눌러 말하세요", "connecting": "연결하는 중", "listening": "듣고 있어요 · 누르면 답해요",
                 "thinking": "생각하는 중", "speaking": "누르면 끼어들 수 있어요"}[state]
-        d.text((W, 440), hint, font=font(29), fill=(150, 170, 188), anchor="mm")
+        d.text((W, 432), hint, font=font(29), fill=(150, 170, 188), anchor="mm")
     return im.resize((W, W), Image.LANCZOS)
 
 

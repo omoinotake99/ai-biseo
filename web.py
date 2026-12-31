@@ -27,11 +27,11 @@ def weather(place, lat, lon):
                        current="temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
                        daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max", wind_speed_unit="ms"))
     c, d = j["current"], j["daily"]
-    return {"place": place, "now": {"time": c["time"], "sky": CODES.get(c["weather_code"], "알 수 없음"), "temp_c": c["temperature_2m"],
-                                    "feels_c": c["apparent_temperature"], "humidity": c["relative_humidity_2m"], "rain_mm": c["precipitation"],
-                                    "wind_ms": c["wind_speed_10m"]},
-            "days": [{"date": d["time"][i], "sky": CODES.get(d["weather_code"][i], "알 수 없음"), "high_c": d["temperature_2m_max"][i],
-                      "low_c": d["temperature_2m_min"][i], "rain_chance": d["precipitation_probability_max"][i]} for i in range(len(d["time"]))]}
+    sky = lambda code: CODES.get(code, "알 수 없음")
+    return {"place": place, "now": f"{c['time'][5:].replace('T', ' ')} {sky(c['weather_code'])} {c['temperature_2m']}도, 체감 {c['apparent_temperature']}도, "
+                                   f"습도 {c['relative_humidity_2m']}%, 비 {c['precipitation']}mm, 바람 {c['wind_speed_10m']}m/s",
+            "days": [f"{t[5:]} {sky(w)} {lo}~{hi}도 비올확률 {p}%" for t, w, hi, lo, p in
+                     zip(d["time"], d["weather_code"], d["temperature_2m_max"], d["temperature_2m_min"], d["precipitation_probability_max"])]}
 
 
 _news = {}        # 검색어 → (시각, 결과)

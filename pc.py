@@ -232,29 +232,29 @@ def lock():
 
 
 def run(name, a):
-    return {"pc_open_app": lambda: open_app(a.get("name", "")),
-            "pc_open_site": lambda: open_site(a.get("site", ""), a.get("query", ""), a.get("url", "")),
-            "pc_volume": lambda: volume(a.get("action"), a.get("percent")), "pc_media": lambda: media(a.get("action")),
-            "pc_window": lambda: window(a.get("action"), a.get("title", "")), "pc_find_file": lambda: find_file(a.get("query", "")),
-            "pc_open_file": lambda: open_file(a.get("number", 0)), "pc_screenshot": screenshot, "pc_status": status, "pc_lock": lock}[name]()
+    act = a.get("action", "")
+    if name == "pc_open":
+        return open_app(a["app"]) if a.get("app") else open_site(a.get("site", ""), a.get("query", ""), a.get("url", ""))
+    if name == "pc_sound":
+        return media(act) if act in KEYS else volume(act, a.get("percent"))
+    if name == "pc_window":
+        return window(act, a.get("title", ""))
+    if name == "pc_file":
+        return open_file(a["number"]) if a.get("number") else find_file(a.get("query", ""))
+    return {"screenshot": screenshot, "status": status, "lock": lock}.get(act, lambda: {"error": "모르는 동작"})()
 
 
-def _t(name, desc, props=None, req=()):
-    return {"name": name, "description": desc, "parameters": {"type": "OBJECT", "properties": props or {}, "required": list(req)}}
+def _t(name, desc, props, req=()):
+    return {"name": name, "description": desc, "parameters": {"type": "OBJECT", "properties": props, "required": list(req)}}
 
 
 S, N = {"type": "STRING"}, {"type": "NUMBER"}
 E = lambda *v: {"type": "STRING", "enum": list(v)}
 TOOLS = [
-    _t("pc_open_app", "PC에 설치된 프로그램을 연다. 비슷한 이름만 있으면 similar 를 보고 다시 부른다.", {"name": S}, ["name"]),
-    _t("pc_open_site", "PC 브라우저로 사이트를 열거나 그 안에서 검색한다. 유튜브 영상·노래를 틀어 달라면 site=youtube 와 query (검색 결과까지만 열리고 저절로 재생되지는 않음).",
-       {"site": E(*SITES), "query": S, "url": {"type": "STRING", "description": "사용자가 직접 말한 주소일 때만"}}),
-    _t("pc_volume", "PC 자체의 소리 크기. (비서 목소리 크기가 아님)", {"action": E("set", "up", "down", "mute"), "percent": N}, ["action"]),
-    _t("pc_media", "PC에서 재생 중인 음악·영상을 재생/일시정지, 다음, 이전, 정지", {"action": E(*KEYS)}, ["action"]),
-    _t("pc_window", "PC의 창 목록, 앞으로, 최소화, 최대화, 닫기, 바탕화면 보기", {"action": E("list", "focus", "minimize", "maximize", "close", "show_desktop"), "title": S}, ["action"]),
-    _t("pc_find_file", "PC의 문서·사진·음악·영상 파일을 이름으로 찾는다", {"query": S}, ["query"]),
-    _t("pc_open_file", "pc_find_file 로 찾은 파일을 번호로 연다", {"number": N}, ["number"]),
-    _t("pc_screenshot", "PC 화면을 찍어 사진 폴더에 저장한다 (사진은 이 PC에만 남음)"),
-    _t("pc_status", "PC의 전지, 메모리, 디스크 남은 용량"),
-    _t("pc_lock", "PC를 잠근다. 사용자가 분명히 잠그라고 했을 때만"),
+    _t("pc_open", "PC 프로그램(app) 또는 사이트(site, query 로 검색)를 연다. url 은 사용자가 말한 주소만. 유튜브는 검색 결과까지만 열리고 재생되지 않는다.",
+       {"app": S, "site": E(*SITES), "query": S, "url": S}),
+    _t("pc_sound", "PC 소리 크기(set 은 percent)와 재생 중인 음악·영상. 비서 목소리 크기가 아니다.", {"action": E("set", "up", "down", "mute", *KEYS), "percent": N}, ["action"]),
+    _t("pc_window", "PC 창 다루기. title 은 창 제목 일부", {"action": E("list", "focus", "minimize", "maximize", "close", "show_desktop"), "title": S}, ["action"]),
+    _t("pc_file", "문서·사진·음악·영상 파일을 이름(query)으로 찾고, 찾은 번호(number)로 연다", {"query": S, "number": N}),
+    _t("pc_etc", "화면 찍어 저장, 전지·메모리·디스크 상태, 잠그기(분명히 부탁했을 때만)", {"action": E("screenshot", "status", "lock")}, ["action"]),
 ]

@@ -19,6 +19,7 @@ import zlib
 import numpy as np
 
 import core
+import features
 import quiz
 import screens
 
@@ -380,7 +381,7 @@ class BoardLink:
             im = await asyncio.to_thread(
                 screens.render, "waiting" if b.hands and b.state == "idle" else b.state, self._caption(now, quiet), core.settings["name"],
                 b.level, now - t0, self.battery, self.charging, b.error if quiet < 15 else "", sleeping,
-                "buki" if core.settings["brain"] == "claude" else core.settings["character"], core.PICTURE, quiz.card())
+                core.settings["character"], core.PICTURE, quiz.card(), features.BRAINS[core.settings["brain"]])
             new = screens.rgb565(im)
             self._send_diff(new)
             if bright != self.bright:

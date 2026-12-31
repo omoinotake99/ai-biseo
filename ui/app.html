@@ -19,7 +19,7 @@
   <div class="warn hidden" id="err"></div>
 
   <section class="page on" id="p-home">
-    <h1>대화</h1>
+    <div class="headrow"><h1>대화</h1><span class="seg brainseg" role="group" aria-label="두뇌"><button data-b="gemini">제미나이</button><button data-b="claude">클로드</button></span></div>
     <p class="lead">버튼을 누르고 말한 뒤 다시 누르면 답합니다. 계속 듣기를 켜면 말이 끊길 때마다 바로 답합니다.</p>
     <div class="group pad hidden" id="need_key" style="margin-bottom:12px">
       <b>처음 한 번만 제미나이나 클로드 키가 필요합니다.</b>
@@ -29,8 +29,8 @@
       <button id="talk" class="talk" aria-labelledby="talk_label">🎙️</button>
       <div id="talk_label" class="talklabel">눌러서 말하기</div>
       <span class="meter"><i id="meter"></i></span>
-      <div class="hint" id="brain_now" style="margin-top:4px"></div>
-      <div class="actions" style="justify-content:center;margin-top:10px"><button class="btn" id="brain_btn"></button><button class="btn" id="hands">👂 계속 듣기</button><button class="btn" id="stop">⏹ 멈추기</button><button class="btn" id="reset" title="시험·계속 듣기·오류를 모두 끝내고 막 켠 상태로. 시험 진도와 기억은 그대로입니다">🏠 처음으로</button></div>
+      <div class="hint" id="brain_now"></div>
+      <div class="actions" style="justify-content:center;margin-top:10px"><button class="btn" id="hands">👂 계속 듣기</button><button class="btn" id="stop">⏹ 멈추기</button><button class="btn" id="reset" title="시험·계속 듣기·오류를 모두 끝내고 막 켠 상태로. 시험 진도와 기억은 그대로입니다">🏠 처음으로</button></div>
       <div class="hint" id="hands_hint" style="margin-top:8px"></div>
     </div>
     <h2>주고받은 말 (프로그램을 끄면 지워집니다)</h2>
@@ -47,7 +47,8 @@
       <div class="row"><span class="lbl">비서 이름</span><input type="text" data-s="name" maxlength="20"></div>
       <div class="row"><span class="lbl">나를 부르는 말<span class="hint">예) 대표님, 형. 비워 두면 부르지 않습니다</span></span><input type="text" data-s="user_title" maxlength="20"></div>
       <div class="row"><span class="lbl">사는 지역<span class="hint">날씨처럼 지역이 필요한 질문에 씁니다. 예) 서울 강남구</span></span><input type="text" data-s="region" maxlength="20"></div>
-      <div class="row"><span class="lbl">목소리</span><span class="actions"><select data-s="voice"></select><button class="btn small" id="try_voice">🔈 들어보기</button></span></div>
+      <div class="row only-claude"><span class="lbl">목소리<span class="hint">클로드 모드의 목소리입니다. 시험은 또박또박한 한국인 목소리로 읽습니다</span></span><span class="actions"><select data-s="tts_voice"></select><button class="btn small" id="try_cvoice">🔈 들어보기</button></span></div>
+      <div class="row only-gemini"><span class="lbl">목소리<span class="hint">제미나이 모드의 목소리입니다</span></span><span class="actions"><select data-s="voice"></select><button class="btn small" id="try_voice">🔈 들어보기</button></span></div>
       <div class="row"><span class="lbl">말 속도<span class="hint">왼쪽은 느리게, 오른쪽은 빠르게. 말하는 중에도 바로 바뀝니다</span></span><span class="slider"><input type="range" data-s="speed" data-u="%" min="60" max="140" step="5"><span class="val"></span></span></div>
       <div class="row"><span class="lbl">톤<span class="hint">왼쪽은 낮게, 오른쪽은 높게</span></span><span class="slider"><input type="range" data-s="pitch" data-u="음" min="-4" max="4" step="0.5"><span class="val"></span></span></div>
       <div class="row"><span class="lbl">대답 전 기다리는 시간<span class="hint">계속 듣기에서 말이 이만큼 끊기면 대답합니다. 말하다가 끊기면 늘려 주세요</span></span><span class="slider"><input type="range" data-s="patience" data-u="초" min="0.8" max="4" step="0.2"><span class="val"></span></span></div>
@@ -64,7 +65,7 @@
     <h1>기능</h1>
     <p class="lead">비서가 할 수 있는 일을 켜고 끕니다.</p>
     <div class="group">
-      <div class="row"><span class="lbl">🔎 구글 검색<span class="hint">날씨, 뉴스처럼 최신 정보가 필요할 때 씁니다</span></span><label class="switch"><input type="checkbox" data-s="search"><i></i></label></div>
+      <div class="row"><span class="lbl">🔎 인터넷 검색<span class="hint">최신 정보가 필요할 때 구글이나 클로드의 검색을 씁니다. 클로드 모드에서는 한 번에 약 0.01달러가 듭니다</span></span><label class="switch"><input type="checkbox" data-s="search"><i></i></label></div>
       <div id="feat"></div>
     </div>
     <h2>기능 추가</h2>
@@ -86,12 +87,12 @@
 
   <section class="page" id="p-notes">
     <h1>기억·메모·알림</h1>
-    <p class="lead">이 PC에만 저장합니다. 다만 기억은 대화할 때마다, 메모는 읽어 달라고 할 때 구글로 전송됩니다.</p>
+    <p class="lead">이 PC에만 저장합니다. 다만 기억은 대화할 때마다, 메모는 읽어 달라고 할 때 지금 두뇌(구글이나 앤트로픽)로 전송됩니다.</p>
     <h2>나에 대해 기억하는 것</h2><div class="group list" id="mem_list"></div>
     <div class="actions" style="margin:8px 0 16px"><input type="text" id="mem" maxlength="200" placeholder="예) 아침 7시에 출근한다" style="flex:1"><button class="btn primary" id="mem_add">기억시키기</button></div>
-    <div class="actions"><input type="text" id="memo" placeholder="새 메모" style="flex:1"><button class="btn primary" id="memo_add">추가</button></div>
-    <h2>알림</h2><div class="group list" id="rem_list"></div>
     <h2>메모</h2><div class="group list" id="memo_list"></div>
+    <div class="actions" style="margin:8px 0 16px"><input type="text" id="memo" placeholder="새 메모" style="flex:1"><button class="btn primary" id="memo_add">추가</button></div>
+    <h2>알림</h2><div class="group list" id="rem_list"></div>
   </section>
 
   <section class="page" id="p-board">
@@ -120,29 +121,26 @@
     <p class="lead">바꾸면 바로 저장됩니다.</p>
     <h2>두뇌</h2>
     <div class="group">
-      <div class="row"><span class="lbl">지금 모드 <b id="brain_state"></b><span class="hint">말로도 바꿀 수 있습니다. “클로드 모드로 바꿔 줘”, “제미나이 모드로 바꿔 줘”</span></span><span class="seg" id="brain_seg"><button data-b="gemini">제미나이</button><button data-b="claude">클로드</button></span></div>
+      <div class="row"><span class="lbl">지금 모드 <b id="brain_state"></b><span class="hint">말로도 바꿀 수 있습니다. “클로드 모드로 바꿔 줘”, “제미나이 모드로 바꿔 줘”</span></span><span class="seg brainseg"><button data-b="gemini">제미나이</button><button data-b="claude">클로드</button></span></div>
     </div>
-    <h2>클로드</h2>
+    <details id="d_claude"><summary>클로드 <small id="cuse"></small></summary>
     <div class="group">
       <div class="row"><span class="lbl">사용 키 <b id="ckey_state"></b><span class="hint">클로드 구독과 별도로 요금이 드는 개발용 키입니다. 이 PC에서만 풀 수 있게 암호화해 저장합니다</span></span><button class="btn small" data-open="claude">키 만들러 가기</button></div>
       <div class="row"><input type="password" id="ckey" placeholder="클로드 키 붙여넣기" autocomplete="off" style="flex:1"><button class="btn primary" id="ckey_save">확인하고 저장</button><button class="btn danger" id="ckey_clear">지우기</button></div>
       <div class="row"><span class="lbl">모델</span><select data-s="claude_model"></select></div>
       <div class="row"><span class="lbl">생각 깊이<span class="hint">깊을수록 똑똑하지만 대답이 늦어집니다</span></span><select data-s="claude_effort"></select></div>
-      <div class="row"><span class="lbl">목소리<span class="hint">속도와 톤은 🎭 성격과 목소리에서 바꿉니다. 외국어 시험은 또박또박한 한국인 목소리로 읽습니다</span></span><span class="actions"><select data-s="tts_voice"></select><button class="btn small" id="try_cvoice">🔈 들어보기</button></span></div>
-      <div class="row"><span class="lbl" id="cuse"></span></div>
       <div class="row"><span class="lbl">하루 요금 한도(달러)<span class="hint">넘으면 그날은 멈춥니다. 0이면 제한 없음</span></span><input type="number" data-s="claude_daily_usd" min="0" max="100" step="0.5" style="width:90px"></div>
     </div>
-    <h2>제미나이</h2>
+    </details>
+    <details id="d_gemini"><summary>제미나이 <small id="use"></small></summary>
     <div class="group">
       <div class="row"><span class="lbl">사용 키 <b id="key_state"></b><span class="hint">이 PC에서만 풀 수 있게 암호화해 저장합니다. 무료로 쓰려면 결제를 연결하지 않은 프로젝트에서 만드세요</span></span><button class="btn small" data-open="key">키 만들러 가기</button></div>
       <div class="row"><input type="password" id="key" placeholder="키 붙여넣기" autocomplete="off" style="flex:1"><button class="btn primary" id="key_save">확인하고 저장</button><button class="btn danger" id="key_clear">지우기</button></div>
       <div class="row"><span class="lbl">모델<span class="hint">한도에 걸리면 다른 모델로 바꿔 보세요</span></span><select data-s="model"></select></div>
-    </div>
-    <h2>오늘 사용량</h2>
-    <div class="group">
-      <div class="row"><span class="lbl" id="use"></span><span class="actions"><button class="btn small" data-open="usage">구글에서 보기</button><button class="btn small" data-open="spend">월 지출 한도</button></span></div>
+      <div class="row"><span class="lbl">구글 화면에서 확인</span><span class="actions"><button class="btn small" data-open="usage">구글에서 보기</button><button class="btn small" data-open="spend">월 지출 한도</button></span></div>
       <div class="row"><span class="lbl">하루 한도(분)<span class="hint">듣기와 말하기를 더한 시간. 0이면 제한 없음</span></span><input type="number" data-s="daily_limit" min="0" max="600" style="width:90px"></div>
     </div>
+    </details>
     <h2>소리</h2>
     <div class="group">
       <div class="row"><span class="lbl">마이크</span><select data-s="input_device"></select></div>
@@ -162,7 +160,7 @@
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-let api, page = 'home', lastChat = '';
+let api, page = 'home', lastChat = '', lastBrain = '';
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3200); }
 async function act(p, okMsg) { const r = await p; if (!r.ok) toast('⚠️ ' + r.message); else if (okMsg) toast(okMsg); return r.ok; }
 function go(p) {
@@ -214,7 +212,7 @@ $('#send').onclick = send;
 $('#text').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
 $('#go_key').onclick = () => go('settings');
 async function brain(b) { if (!await act(api.set_brain(b), b === 'claude' ? '클로드 모드로 바꿨어요' : '제미나이 모드로 바꿨어요') && b === 'claude') { go('settings'); $('#ckey').focus(); } }
-$$('#brain_seg button').forEach(b => b.onclick = () => brain(b.dataset.b));
+$$('.brainseg button').forEach(b => b.onclick = () => brain(b.dataset.b));
 $('#try_voice').onclick = () => act(api.say('짧게 자기소개를 해 줘.'), '목소리를 준비하고 있어요');
 
 const LABEL = {idle: '눌러서 말하기', connecting: '연결하는 중…', listening: '듣고 있어요. 다 말했으면 누르세요', thinking: '생각하는 중…', speaking: '말하는 중. 누르면 끼어들 수 있어요'};
@@ -226,17 +224,21 @@ async function tick() {
     const vol = $('[data-s=volume]'); if (+vol.value !== s.volume && !vol.matches(':active')) { vol.value = s.volume; vol.oninput(); }
     $('#talk').className = 'talk ' + s.state; $('#talk_label').textContent = s.hands && s.state === 'idle' ? '계속 듣는 중이에요. 말씀하세요' : s.hands && s.state === 'listening' ? '듣고 있어요. 말을 멈추면 답해요' : LABEL[s.state];
     $('#hands').className = 'btn' + (s.hands ? ' primary' : ''); $('#hands').textContent = s.hands ? '👂 계속 듣기 끄기' : '👂 계속 듣기';
-    $('#hands_hint').textContent = s.hands ? '말소리만 골라 구글로 보냅니다. TV나 다른 사람의 말에도 반응할 수 있어요.' : ''; $('#meter').style.width = Math.round(s.level * 100) + '%';
+    $('#hands_hint').textContent = s.hands ? '말소리만 골라 듣습니다. TV나 다른 사람의 말에도 반응할 수 있어요.' : ''; $('#meter').style.width = Math.round(s.level * 100) + '%';
     $('#dot').className = 'dot ' + (s.has_key ? 'ok' : 'pause'); $('#stat').textContent = s.has_key ? STAT[s.state] : '키 필요';
     const C = s.brain === 'claude', B = C ? '클로드' : '제미나이', ok = C ? s.has_claude : s.has_key;
     if (!ok) { $('#dot').className = 'dot pause'; $('#stat').textContent = '키 필요'; } else if (C) { $('#dot').className = 'dot ok'; $('#stat').textContent = '클로드 · ' + STAT[s.state]; }
-    $('#brain_now').textContent = s.progress || `지금은 ${B} 모드예요`; $('#brain_btn').textContent = C ? '🔁 제미나이 모드로' : '🔁 클로드 모드로'; $('#brain_btn').onclick = () => brain(C ? 'gemini' : 'claude');
-    $('#brain_state').textContent = '— ' + B; $$('#brain_seg button').forEach(b => b.classList.toggle('on', b.dataset.b === s.brain));
-    $('#ckey_state').textContent = s.has_claude ? '✅ 저장됨' : '— 없음'; $('#cuse').textContent = `오늘 클로드 요금 약 ${s.claude_usd.toFixed(3)}달러 (인터넷 검색 요금은 별도)`;
+    $('#brain_now').textContent = s.progress; $('#brain_state').textContent = '— ' + B;
+    if (s.brain !== lastBrain) {     // 두뇌가 바뀌면 그쪽 설정만 펼침
+      lastBrain = s.brain; $$('.brainseg button').forEach(b => { b.classList.toggle('on', b.dataset.b === s.brain); b.setAttribute('aria-pressed', b.dataset.b === s.brain); });
+      $$('.only-claude').forEach(e => e.classList.toggle('hidden', !C)); $$('.only-gemini').forEach(e => e.classList.toggle('hidden', C));
+      $('#d_claude').open = C; $('#d_gemini').open = !C;
+    }
+    $('#ckey_state').textContent = s.has_claude ? '✅ 저장됨' : '— 없음'; $('#cuse').textContent = `오늘 약 ${s.claude_usd.toFixed(3)}달러 · 이번 달 ${s.claude_month.toFixed(2)}달러`;
     $('#need_key').classList.toggle('hidden', ok); $('#key_state').textContent = s.has_key ? '✅ 저장됨' : '— 없음';
     $('#brand').textContent = s.name; $('#err').classList.toggle('hidden', !s.error); $('#err').textContent = s.error;
     const min = v => (v / 60).toFixed(1), usd = (s.listen / 60 * .005 + s.speak / 60 * .018).toFixed(3);
-    $('#use').textContent = `듣기 ${min(s.listen)}분 · 말하기 ${min(s.speak)}분 (유료일 때 약 ${usd}달러)`;
+    $('#use').textContent = `오늘 듣기 ${min(s.listen)}분 · 말하기 ${min(s.speak)}분 (유료면 약 ${usd}달러)`;
     const items = [...s.history]; if (s.you) items.push({time: '', who: '나', text: s.you}); if (s.reply) items.push({time: '', who: s.name, text: s.reply});
     const key = JSON.stringify(items);
     if (key !== lastChat) {

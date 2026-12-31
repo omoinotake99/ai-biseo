@@ -3,6 +3,7 @@
 기능 하나 = id, 이름, 설명, TOOLS(제미나이에게 알려 줄 함수 목록), run(함수 이름, 값) → 결과(dict)
 사용자 기능은 %APPDATA%\\AIBiseo\\내 기능\\*.py 에 두고, 프로그램에서 켠 것만 실행합니다.
 """
+import asyncio
 import datetime
 import importlib.util
 import os
@@ -53,10 +54,10 @@ def remove_memo(mid):
 
 
 def _memo(name, args):
-    if name == "memo_add":
-        add_memo(args.get("text", ""))
+    q = str(args.get("text", "")).strip()
+    if args.get("action") == "add":
+        add_memo(q)
         return {"saved": True}
-    q = str(args.get("query", "")).strip()
     return {"memos": [{"time": m["time"], "text": m["text"]} for m in memos() if q in m["text"]][-20:]}
 
 
@@ -71,7 +72,7 @@ def remove_reminder(rid):
 
 
 def _reminder(name, args):
-    if name == "reminder_list":
+    if args.get("action") == "list":
         return {"reminders": [{"at": r["at"], "text": r["text"]} for r in reminders()]}
     now = datetime.datetime.now()
     if args.get("minutes") is not None:
@@ -127,20 +128,18 @@ def remove_memory(mid):
 
 
 def _memory(name, args):
+    text = " ".join(str(args.get("text", "")).split())
     if name == "memory_add":
         try:
-            add_memory(args.get("text", ""))
+            add_memory(text)
         except core.Refused as e:
             return {"error": str(e)}
         return {"saved": True}
-    lst = memories()
-    if name == "memory_remove":
-        i = int(args.get("number", 0)) - 1
-        if not 0 <= i < len(lst):
-            return {"error": "그런 번호가 없음. memory_list 로 확인할 것"}
-        remove_memory(lst[i]["id"])
-        return {"removed": lst[i]["text"]}
-    return {"memories": [{"number": i + 1, "text": m["text"]} for i, m in enumerate(lst)]}
+    hit = [m for m in memories() if text and (text in m["text"] or m["text"] in text)]
+    if len(hit) != 1:
+        return {"error": "정확히 하나를 고를 것", "memories": [m["text"] for m in hit or memories()]}
+    remove_memory(hit[0]["id"])
+    return {"removed": hit[0]["text"]}
 
 
 ASKED = re.compile(r"[,.\s]*(?:(?:라|다)?는?\s*(?:거|것|걸)\s*)?(?:꼭\s*)?기억\s*해\s*(?:줘|둬|놔|줄래|주세요|두세요|주라|줘요).*$")
@@ -168,35 +167,63 @@ def _weather(name, args):
 
 
 def _web(name, args):
-    return web.search(args.get("query", ""))
+    q = str(args.get("query", ""))
+    if core.settings["brain"] == "claude" and core.settings["search"]:
+        import claude       # 서로 부르므로 여기서 불러옴
+        try:
+            return asyncio.run(claude.search(q))
+        except Exception as e:
+            print(f"인터넷 검색 대신 뉴스·백과를 씀: {e}"[:200], flush=True)
+    return web.search(q)
 
 
+S = {"type": "STRING"}
+N = {"type": "NUMBER"}
+E = lambda *v: {"type": "STRING", "enum": list(v)}
 BUILTIN = [
     {"id": "memory", "name": "🧠 기억하기", "desc": "“나는 커피를 안 마셔, 기억해 줘”, “나에 대해 뭘 알아?”. 다음 대화에서도 기억합니다", "run": _memory, "tools": [
-        {"name": "memory_add", "description": "사용자가 기억해 달라고 하면 반드시 부른다(부르지 않고 기억했다고 말하면 안 된다). 앞으로도 쓸모 있는 자기 이야기(취향, 가족, 하는 일, 습관)를 했을 때 한 문장으로 저장. 잠깐의 일이나 비밀번호·번호는 저장하지 않는다.",
-         "parameters": _obj({"text": {"type": "STRING"}}, ["text"])},
-        {"name": "memory_list", "description": "기억하고 있는 것 목록", "parameters": _obj({})},
-        {"name": "memory_remove", "description": "기억을 지움. 먼저 memory_list 로 번호를 확인", "parameters": _obj({"number": {"type": "NUMBER"}}, ["number"])}]},
+        {"name": "memory_add", "description": "기억해 달라고 하면 반드시 부른다. 앞으로도 쓸모 있는 자기 이야기(취향·가족·일·습관)도 한 문장으로 저장. 잠깐의 일과 비밀번호는 제외.",
+         "parameters": _obj({"text": S}, ["text"])},
+        {"name": "memory_remove", "description": "기억을 지움. text 는 지울 기억", "parameters": _obj({"text": S}, ["text"])}]},
     {"id": "quiz", "name": "🔤 외국어 시험", "desc": "“영어 시험 시작하자”. 단어 20개를 네 가지 방법으로 묻고, 틀린 것은 다음에 다시 냅니다", "run": quiz.run, "tools": quiz.TOOLS},
     {"id": "pc", "name": "🖥️ PC 다루기", "desc": "“유튜브에서 재즈 틀어 줘”, “엑셀 열어 줘”, “PC 소리 줄여”, “견적서 파일 찾아 줘”. 파일 삭제, 설치, PC 끄기는 할 수 없습니다",
      "run": pc.run, "tools": pc.TOOLS},
     {"id": "weather", "name": "🌤️ 날씨", "desc": "오늘과 일주일 날씨. 키와 요금이 필요 없는 Open-Meteo 를 씁니다", "run": _weather, "tools": [
-        {"name": "get_weather", "description": "현재 날씨와 7일 예보. 날씨·기온·비·눈·우산·옷차림 질문이면 반드시 이것을 부른다. 지역을 말하지 않으면 사용자의 지역을 쓴다. 좌표는 네가 아는 값을 넣는다.",
-         "parameters": _obj({"place": {"type": "STRING"}, "latitude": {"type": "NUMBER"}, "longitude": {"type": "NUMBER"}}, ["place", "latitude", "longitude"])}]},
-    {"id": "web", "name": "🌐 웹검색", "desc": "구글 검색으로 부족할 때 최근 뉴스와 위키백과를 찾습니다. 키와 요금이 필요 없습니다", "run": _web, "tools": [
-        {"name": "web_search", "description": "최근 뉴스 제목과 백과사전 검색. 모르거나 확실하지 않은 것, 최신 소식은 모른다고 말하기 전에 반드시 검색한다.",
-         "parameters": _obj({"query": {"type": "STRING", "description": "짧은 검색어"}}, ["query"])}]},
+        {"name": "get_weather", "description": "현재 날씨와 7일 예보. 날씨·우산·옷차림 질문에 쓴다. 지역이 없으면 사용자의 지역. 좌표는 네가 아는 값.",
+         "parameters": _obj({"place": S, "latitude": N, "longitude": N}, ["place", "latitude", "longitude"])}]},
+    {"id": "web", "name": "🌐 웹검색", "desc": "모르거나 최신 소식일 때 찾아봅니다. 제미나이 모드에서는 뉴스와 위키백과를 요금 없이 찾습니다", "run": _web, "tools": [
+        {"name": "web_search", "description": "최신 소식이나 확실하지 않은 사실을 찾는다. 날씨에는 쓰지 않는다.", "parameters": _obj({"query": S}, ["query"])}]},
     {"id": "time", "name": "🕒 날짜와 시간", "desc": "지금 몇 시인지, 오늘 무슨 요일인지 정확히 답합니다", "run": _time, "tools": [
-        {"name": "get_time", "description": "현재 날짜, 시각, 요일. 시간이나 날짜가 필요하면 반드시 먼저 부른다.", "parameters": _obj({})}]},
+        {"name": "get_time", "description": "현재 날짜·시각·요일. 필요하면 반드시 먼저 부른다.", "parameters": _obj({})}]},
     {"id": "memo", "name": "📝 메모", "desc": "“우유 사기 메모해 줘”, “메모 읽어 줘”", "run": _memo, "tools": [
-        {"name": "memo_add", "description": "사용자가 부탁한 내용을 메모로 저장", "parameters": _obj({"text": {"type": "STRING"}}, ["text"])},
-        {"name": "memo_list", "description": "저장한 메모를 읽음. query 를 주면 그 말이 든 메모만", "parameters": _obj({"query": {"type": "STRING"}})}]},
+        {"name": "memo", "description": "메모 저장(add) 또는 읽기(list, text 는 찾을 말)", "parameters": _obj({"action": E("add", "list"), "text": S}, ["action"])}]},
     {"id": "reminder", "name": "⏰ 알림", "desc": "“10분 뒤에 알려 줘”, “저녁 7시에 약 먹으라고 해 줘”", "run": _reminder, "tools": [
-        {"name": "reminder_add", "description": "알림 예약. 몇 분 뒤면 minutes, 특정 시각이면 get_time 으로 오늘 날짜를 확인하고 at 사용",
-         "parameters": _obj({"text": {"type": "STRING"}, "minutes": {"type": "NUMBER"},
-                             "at": {"type": "STRING", "description": "YYYY-MM-DD HH:MM (24시간)"}}, ["text"])},
-        {"name": "reminder_list", "description": "예약된 알림 목록", "parameters": _obj({})}]},
+        {"name": "reminder", "description": "알림 예약(add) 또는 목록(list). 몇 분 뒤면 minutes, 시각이면 get_time 으로 날짜를 확인하고 at=YYYY-MM-DD HH:MM",
+         "parameters": _obj({"action": E("add", "list"), "text": S, "minutes": N, "at": S}, ["action"])}]},
 ]
+
+
+# ───────────────────────── 인공지능에게 묻지 않아도 되는 말 ─────────────────────────
+MEDIA = [(r"(음악|노래|영상).{0,3}(멈춰|멈춰줘|꺼|꺼줘|정지)", "play_pause", "멈췄어요."), (r"(다음)(곡|노래|영상)", "next", "다음으로 넘겼어요."),
+         (r"(이전|전)(곡|노래|영상)", "previous", "이전으로 돌아갔어요.")]
+
+
+def local_answer(text):
+    """시각·날짜·음악처럼 뻔한 부탁은 바로 처리 (빠르고 요금 없음). 조금이라도 다른 말이 섞이면 빈 글."""
+    on, t = core.settings["features"], re.sub(r"[\s.,!?~]", "", text)
+    now = datetime.datetime.now()
+    if on.get("time"):
+        if re.fullmatch(r"(지금|현재)?(몇시|시간)(야|이야|지|예요|이에요|인가요|알려줘|좀알려줘|몇시야)?", t):
+            return f"{'오전' if now.hour < 12 else '오후'} {now.hour % 12 or 12}시 {now.minute}분이에요."
+        if re.fullmatch(r"(오늘)?(이|은)?(며칠|몇일|무슨요일|날짜)(이야|야|이지|지|예요|이에요|알려줘)?", t):
+            return f"오늘은 {now.month}월 {now.day}일 {'월화수목금토일'[now.weekday()]}요일이에요."
+    if on.get("pc"):
+        for rule, action, say in MEDIA:
+            if re.fullmatch(rule + "(줘|요|해줘)?", t):
+                pc.media(action)
+                return say
+    return ""
+
 
 EXAMPLE = '''"""예시 기능 — 주사위. 이 파일을 복사해서 새 기능을 만드세요. (밑줄로 시작하는 파일은 목록에 나오지 않습니다)"""
 import random
@@ -216,7 +243,7 @@ def run(name, args):
 
 # ── 두뇌 바꾸기 (끌 수 없는 기본 기능) ──
 BRAINS = {"claude": "클로드", "gemini": "제미나이"}
-MODE = re.compile(r"(클로드|클로드드|클라우드|크로드|제미나이|재미나이|제미니|잼미나이)\s*(모드)?\s*(으로|로)?\s*(바꿔|바꾸|변경|전환|켜)")
+MODE = re.compile(r"(클로드|클라우드|크로드|제미나이|재미나이|제미니|잼미나이)\s*(모드)?\s*(으로|로)?\s*(바꿔|바꾸|변경|전환|켜)")
 want_brain = ""      # 다음에 쉴 때 바꿀 두뇌
 
 

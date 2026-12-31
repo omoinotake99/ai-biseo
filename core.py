@@ -15,7 +15,7 @@ import sounddevice as sd
 
 APP_NAME = "AI 비서"
 APP_ID = "AIBiseo"
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
 FEATURE_DIR = os.path.join(APP_DIR, "내 기능")
@@ -65,7 +65,6 @@ DEFAULTS = {
     "claude_daily_usd": 1.0,  # 클로드 하루 요금 한도(달러). 0 = 제한 없음
     "claude_usage": {},
     "tts_voice": "en-US-AvaMultilingualNeural",
-    "voice_v2": True,        # 1.2.0 에서 대화용 목소리로 바꿈
     "quiz_level": "초급",
     "double_gap": 0.5,       # 가운데 단추: 이 시간(초) 안에 또 누르면 두 번 누른 것
     "patience": 1.8,         # 계속 듣기: 말이 이만큼(초) 끊기면 대답
@@ -81,7 +80,6 @@ DEFAULTS = {
 
 def load_settings():
     s = json.loads(json.dumps(DEFAULTS))
-    s["voice_v2"] = False
     try:
         with open(SETTINGS_PATH, encoding="utf-8") as f:
             s.update(json.load(f))
@@ -92,8 +90,6 @@ def load_settings():
             os.replace(SETTINGS_PATH, SETTINGS_PATH + ".broken")
         except OSError:
             pass
-    if not s["voice_v2"]:
-        s["voice_v2"], s["tts_voice"] = True, DEFAULTS["tts_voice"]
     for k, v in DEFAULTS["features"].items():   # 새 버전에서 생긴 기능은 켜 둠
         s["features"].setdefault(k, v)
     return s

@@ -23,7 +23,7 @@ class Session:
         sent.append(k)
         if k == "text" and "메모" in v:
             self.q.put_nowait(T.LiveServerMessage(tool_call=T.LiveServerToolCall(function_calls=[
-                T.FunctionCall(id="1", name="memo_add", args={"text": "우유"})])))
+                T.FunctionCall(id="1", name="memo", args={"action": "add", "text": "우유"})])))
         elif k in ("text", "activity_end"):
             self.answer()
 
@@ -116,7 +116,7 @@ wait(a, "speaking")
 assert len(connects) == 4
 a.stop()
 
-r = features.call("reminder_add", {"text": "약", "minutes": 0})
+r = features.call("reminder", {"action": "add", "text": "약", "minutes": 0})
 assert r["saved"] and features.pop_due()[0]["text"] == "약" and not features.reminders()
 features.ensure_example()
 os.rename(os.path.join(core.FEATURE_DIR, "_예시_주사위.py"), os.path.join(core.FEATURE_DIR, "주사위.py"))

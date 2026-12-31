@@ -309,7 +309,7 @@ cut(0)
 until(lambda: a.hands == "board", 3)
 print("와이파이가 잠깐 끊기면 계속 듣기를 이어 감")
 a.error, a.last_reply = "예전 오류", "예전 대답"
-a.brain.history.append({"role": "user", "content": "x"})
+a.brain.history.append([{"role": "user", "content": "x"}])
 cut(5.2)
 time.sleep(0.5)
 assert not a.hands and not a.error and not a.last_reply and not a.brain.history and a.handle is None and a.state == "idle" and not a.runner, (a.hands, a.error)

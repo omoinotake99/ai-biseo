@@ -96,7 +96,7 @@ def _generate(code, level, avoid):
     return _ask(text, schema, big=True)["words"]
 
 
-def fill(code=None, level=None, need=SIZE * 2):
+def fill(code=None, level=None, need=SIZE):
     """새 단어를 미리 모아 둠. 같은 단어는 넣지 않음."""
     global last_error
     code, level = code or lang(), level or core.settings["quiz_level"]
@@ -154,7 +154,7 @@ def prepare():
         b = book()
         ok = bool(b["current"]) or _new_round(b, core.settings["quiz_level"])
     if not ok:
-        fill(need=SIZE)
+        fill()
         with _lock:
             ok = _new_round(book(), core.settings["quiz_level"])
     if not ok:
@@ -278,17 +278,22 @@ def judge(q, heard):
 
 
 # ───────────────────────── 비서·화면이 쓰는 것 ─────────────────────────
+def start(code="", level=""):
+    """시작을 예약. 실제 진행은 비서가 말을 마친 뒤 quizrun 이 함."""
+    global request
+    if code and code not in LANGS or level and level not in LEVELS:
+        return {"error": "모르는 언어나 수준", "languages": LANGS, "levels": LEVELS}
+    core.settings["quiz_lang"], core.settings["quiz_level"] = code or lang(), level or core.settings["quiz_level"]
+    core.save_settings()
+    request = "start"
+    return {"ok": True, "note": f"{LANGS[lang()]} 시험은 프로그램이 직접 진행한다. '시작할게요'라고만 짧게 말하고 문제는 절대 내지 말 것"}
+
+
 def run(name, a):
     global request
-    if name == "quiz_start":
-        code, level = a.get("language", ""), a.get("level", "")
-        if code and code not in LANGS or level and level not in LEVELS:
-            return {"error": "모르는 언어나 수준", "languages": LANGS, "levels": LEVELS}
-        core.settings["quiz_lang"], core.settings["quiz_level"] = code or lang(), level or core.settings["quiz_level"]
-        core.save_settings()
-        request = "start"
-        return {"ok": True, "note": f"{LANGS[lang()]} 시험은 프로그램이 직접 진행한다. '시작할게요'라고만 짧게 말하고 문제는 절대 내지 말 것"}
-    if name == "quiz_stop":
+    if a.get("action") == "start":
+        return start(a.get("language", ""), a.get("level", ""))
+    if a.get("action") == "stop":
         request = "stop"
         return {"ok": True}
     return status()
@@ -321,13 +326,11 @@ def command(text):
     if not m:
         return False
     code = next((k for k, v in LANGS.items() if v == m.group(1)), "")
-    return "ok" in run("quiz_start", {"language": code, "level": next((x for x in LEVELS if x in text), "")})
+    return "ok" in start(code, next((x for x in LEVELS if x in text), ""))
 
 
 TOOLS = [
-    {"name": "quiz_start", "description": "외국어 단어·문장 시험을 시작하거나 멈춘 곳부터 이어 간다. 문제는 프로그램이 직접 내므로 네가 내지 않는다.",
-     "parameters": {"type": "OBJECT", "properties": {"language": {"type": "STRING", "enum": list(LANGS), "description": "사용자가 언어를 말했을 때만"},
-                                                       "level": {"type": "STRING", "enum": LEVELS, "description": "사용자가 수준을 말했을 때만"}}}},
-    {"name": "quiz_stop", "description": "시험을 멈춘다. 다음에 이어서 할 수 있다", "parameters": {"type": "OBJECT", "properties": {}}},
-    {"name": "quiz_status", "description": "지금까지 낸 단어 수, 틀려서 다시 나올 단어, 지난 점수", "parameters": {"type": "OBJECT", "properties": {}}},
+    {"name": "quiz", "description": "외국어 단어·문장 시험 시작(멈춘 곳부터 이어짐), 멈춤, 기록 보기. 문제는 프로그램이 내므로 네가 내지 않는다. 언어와 수준은 사용자가 말했을 때만.",
+     "parameters": {"type": "OBJECT", "required": ["action"], "properties": {
+         "action": {"type": "STRING", "enum": ["start", "stop", "status"]}, "language": {"type": "STRING", "enum": list(LANGS)}, "level": {"type": "STRING", "enum": LEVELS}}}},
 ]

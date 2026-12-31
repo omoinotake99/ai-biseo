@@ -87,6 +87,9 @@ def record(qid, ok):
 quiz.record = record
 plan = {"1-1": "맞음", "1-2": "맞음", "1-3": "맞음", "1-4": "맞음", "2-1": "틀림", "2-2": "침묵", "2-3": "다시", "2-4": "모름"}
 want = {"1-1": True, "1-2": True, "1-3": True, "1-4": True, "2-1": False, "2-2": False, "2-3": True, "2-4": False}
+# 답은 미리 만들어 둠 (목소리를 만드는 사이 3초가 지나지 않게)
+answers = {(t, l): asyncio.run(speech.say(t, l, exact=True)) for w in WORDS for t, l in ((w[0], "en"), (w[1], "ko"), (w[2], "en"), (w[3], "ko"))}
+answers.update({(t, "ko"): asyncio.run(speech.say(t, exact=True)) for t in ("자동차", "다시 말해 줘", "모르겠어요")})
 a.quiz(True, where)
 order, asked_again = [], False
 while len(records) < 8:
@@ -100,7 +103,7 @@ while len(records) < 8:
         order.append(q["number"])
     text, lang = {"맞음": (q["want"], q["want_lang"]), "틀림": ("자동차", "ko"), "다시": ("다시 말해 줘", "ko"), "모름": ("모르겠어요", "ko"), "침묵": ("", "")}[how]
     if text:
-        pcm = asyncio.run(speech.say(text, lang))
+        pcm = answers[text, lang]
         time.sleep(0.8)
         voice["x"] = np.frombuffer(pcm, "<i2")
     n, had = len(records), a.runner

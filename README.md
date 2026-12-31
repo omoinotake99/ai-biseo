@@ -14,7 +14,7 @@ The app's interface is in Korean.
 - **Two brains:** Gemini Live or Claude; just say "클로드 모드로 바꿔 줘" to switch
 - **Language quiz:** 20 words, four questions each (word → meaning, sentence → meaning, meaning → word, meaning → sentence); no repeats, missed words come back later
 - **Memory, notes, reminders**
-- **Personalise:** voice, speed, pitch, tone, three original board characters or your own picture
+- **Personalise:** voice, speed, pitch, tone, four original board characters or your own picture
 - **Extend:** drop one Python file into a folder to add a feature
 
 ## Hardware
@@ -46,7 +46,7 @@ Key parts: ESP32-S3R8 (16 MB flash, 8 MB PSRAM) · 1.54" 240×240 LCD (ST7789) �
 2. Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and paste it in Settings (⚙️).
    Free-tier conversations may be used by Google to improve its products.
 
-**Claude mode (optional):** add a [Claude API key](https://platform.claude.com/) in Settings. It is billed separately from a Claude subscription, and a daily spending limit is built in ($1 by default). Speech is recognised on the PC (a one-time 190 MB download) and spoken with Edge voices.
+**Claude mode (optional):** add a [Claude API key](https://platform.claude.com/) in Settings. It is billed separately from a Claude subscription, and a daily spending limit is built in ($1 by default). To keep costs down, the fixed prompt is cached, web search and quiz grading go to the cheapest model, and trivial questions such as the time are answered locally. Speech is recognised on the PC (a one-time 190 MB download) and spoken with Edge voices.
 
 ## Board (optional)
 In the 📟 board page, over USB: **1. back up the original flash → 2. install the firmware → 3. save Wi-Fi** (2.4 GHz only).

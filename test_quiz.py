@@ -85,9 +85,19 @@ m = features.call("memory_add", {"text": "커피를 마시지 않는다"})
 assert m["saved"] and features.call("memory_add", {"text": "커피를 마시지 않는다"})["saved"] and len(features.memories()) == 1
 for bad in ("카드번호는 1234-5678-9012-3456", "비밀번호는 abcd1234", "주민번호 900101-1234567"):
     assert "error" in features.call("memory_add", {"text": bad}), bad
-assert features.call("memory_remove", {"number": 1})["removed"] and not features.memories()
+assert features.call("memory_remove", {"text": "커피"})["removed"] and not features.memories()
 features.memory_check("나는 매운 음식을 못 먹어. 기억해 줘.", set())
 assert features.memories()[-1]["text"] == "나는 매운 음식을 못 먹어"
 features.memory_check("내가 한 말 기억해?", set())
 assert len(features.memories()) == 1
 print("기억하기 통과")
+
+for said, starts in (("지금 몇 시야?", "오"), ("오늘 무슨 요일이야?", "오늘은"), ("몇 시에 만날까?", ""), ("오늘 며칠 남았지", ""), ("음악 멈추는 방법 알려 줘", ""), ("시간 되면 도와줘", "")):
+    got = features.local_answer(said)
+    assert got.startswith(starts) and bool(got) == bool(starts), (said, got)
+acts = []
+features.pc.media = acts.append
+assert features.local_answer("음악 멈춰줘") and features.local_answer("다음 곡") and acts == ["play_pause", "next"]
+core.settings["features"]["pc"] = False
+assert not features.local_answer("음악 멈춰줘"), "꺼 둔 기능은 쓰면 안 됨"
+print("바로 답하기 통과")

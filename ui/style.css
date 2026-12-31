@@ -123,3 +123,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .char img,.char .noimg{width:108px;height:108px;border-radius:10px;display:grid;place-items:center;font-size:34px;color:var(--muted);background:#0e1622}
 .char b,.char small{display:block}
 .char small{color:var(--muted);font-size:11px}
+
+.headrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+details{margin:14px 0}
+summary{cursor:pointer;font-weight:600;padding:8px 6px;border-radius:7px;list-style-position:inside}
+summary:hover{background:var(--line)}
+summary small{font-weight:400;color:var(--muted);margin-left:6px}
+details[open] summary{margin-bottom:6px}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

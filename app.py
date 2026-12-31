@@ -31,6 +31,7 @@ import features
 import quiz
 import screens
 import speech
+import vad
 
 kernel32, user32 = ctypes.windll.kernel32, ctypes.windll.user32
 kernel32.CreateEventW.restype = ctypes.c_void_p
@@ -136,7 +137,7 @@ class Api:
         listen, speak = core.usage_today()
         return {"hands": _bot.hands, "state": _bot.state, "error": _bot.error, "level": _bot.level, "you": _bot.you, "reply": _bot.reply,
                 "name": core.settings["name"], "has_key": bool(core.settings["key_enc"]), "history": list(core.history),
-                "brain": core.settings["brain"], "has_claude": bool(core.settings["claude_key_enc"]), "claude_usd": claude.today(), "progress": speech.progress,
+                "brain": core.settings["brain"], "has_claude": bool(core.settings["claude_key_enc"]), "claude_usd": claude.today(), "claude_month": claude.month(), "progress": speech.progress,
                 "listen": listen, "speak": speak, "volume": core.settings["volume"]}
 
     def talk(self):
@@ -452,9 +453,9 @@ def selftest():
     t("시간 기능", lambda: features.call("get_time", {})["now"])
     t("소리 장치", lambda: f"마이크 {len(core.devices('input'))}개, 스피커 {len(core.devices('output'))}개")
     t("보드 도구", tools)
-    t("클로드 연결 부품", lambda: "기능 %d개" % len(claude.Brain().tools()))
+    t("클로드 연결 부품", lambda: "기능 %d개" % len(claude.tools()))
     t("목소리 부품", lambda: "%d바이트" % len(asyncio.run(speech.say("시험"))))
-    t("음성 인식", lambda: repr(speech.hear(assistant.to16k_bytes(asyncio.run(speech.say("안녕하세요"))))) if speech.ready() else "파일은 처음 쓸 때 받음")
+    t("음성 인식", lambda: repr(speech.hear(vad.to16k_bytes(asyncio.run(speech.say("안녕하세요"))))) if speech.ready() else "파일은 처음 쓸 때 받음")
     t("보드 프로그램", lambda: board.firmware_version() or 1 / 0)
     t("보드 화면", lambda: None if screens.render("speaking", "시험").size == (240, 240) else 1 / 0)
     t("보드", lambda: board.port() or "연결 안 됨")

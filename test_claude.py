@@ -42,7 +42,7 @@ class H(http.server.BaseHTTPRequestHandler):
         use = {"input_tokens": 1000, "output_tokens": 1, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
         ev("message_start", message={"id": "m", "type": "message", "role": "assistant", "model": b["model"], "content": [], "stop_reason": None,
                                      "stop_sequence": None, "usage": use})
-        if isinstance(last, str) and "몇 시" in last:       # 기능을 부르는 답
+        if isinstance(last, str) and "몇 시인지" in last:       # 기능을 부르는 답
             ev("content_block_start", index=0, content_block={"type": "tool_use", "id": "t1", "name": "get_time", "input": {}})
             ev("content_block_delta", index=0, delta={"type": "input_json_delta", "partial_json": "{}"})
             ev("content_block_stop", index=0)
@@ -101,11 +101,11 @@ assert a.last_reply == "네, **알겠습니다**. 더 도와드릴까요?" and s
 b = asked[-1]
 assert b["model"] == "claude-opus-5-5" and b["output_config"] == {"effort": "low"} and b["fallbacks"] == "default" and "thinking" not in b
 names = [t["name"] for t in b["tools"]]
-assert names.count("web_search") == 1 and {"mode_change", "get_weather", "memory_add", "pc_open_app", "quiz_start"} <= set(names)
-assert next(t for t in b["tools"] if t["name"] == "web_search")["type"] == "web_search_20260209"
+assert {"mode_change", "get_weather", "memory_add", "pc_open", "quiz", "web_search"} <= set(names) and len(names) == len(set(names)) <= 15
+assert b["system"][0]["cache_control"] and "cache_control" not in b, "첫 질문에서는 늘 같은 앞부분만 저장"
 assert all(t["input_schema"]["type"] == "object" for t in b["tools"] if "input_schema" in t)
 
-a.say("지금 몇 시야?")
+a.say("몇 시인지 보고 인사해 줘")
 wait(lambda: a.state == "speaking")
 wait(lambda: a.state == "idle")
 m = asked[-1]["messages"]
@@ -114,14 +114,33 @@ assert m[0]["content"] == "안녕" and m[-1]["content"][0]["type"] == "tool_resu
 print("대화 기억·기능 부르기 통과, 요금 계산", claude.today(), "달러")
 assert abs(claude.today() - 3 * (1000 * 4 + 500 * 20) / 1e6) < 1e-4
 
+last = a.brain.history[-1]            # 부른 기능도 기억에 남아야 같은 일을 또 하지 않음
+assert [x["role"] for x in last] == ["user", "assistant", "user", "assistant"] and last[1]["content"][0]["name"] == "get_time", last
 n = len(a.brain.history)
 a.say("긴 이야기 해 줘")
 wait(lambda: a.state == "speaking")
 a.say("안녕")                       # 답하는 중에 새로 물음 → 앞의 답은 멈추고 기억하지 않음
-wait(lambda: len(a.brain.history) == n + 2)
-assert a.brain.history[-2]["content"] == "안녕"
+wait(lambda: len(a.brain.history) == n + 1)
+assert a.brain.history[-1][0]["content"] == "안녕"
 wait(lambda: a.state == "idle")
 print("끼어들기 통과")
+
+k = len(asked)
+a.say("지금 몇 시야?")               # 뻔한 말은 클로드에게 묻지 않음
+wait(lambda: a.state == "speaking")
+wait(lambda: a.state == "idle")
+assert len(asked) == k and "시" in a.last_reply
+a.brain.history[:] = [[{"role": r, "content": "x"} for r in ("user", "assistant")] for _ in range(13)]
+a.say("안녕")
+wait(lambda: len(asked) > k)
+assert len(asked[-1]["messages"]) == claude.SHORT * 2 + 1 and asked[-1]["cache_control"], "길어진 대화는 한꺼번에 덜어 냄"
+wait(lambda: a.state == "idle")
+a.brain.last = time.time() - claude.REST - 1
+a.say("안녕")
+wait(lambda: len(asked) > k + 1)
+assert len(asked[-1]["messages"]) == 5, "오래 쉬었으면 최근 두 번만"
+wait(lambda: a.state == "idle")
+print("요금 줄이기(바로 답하기, 대화 덜어 내기) 통과")
 
 core.settings["claude_daily_usd"] = 0.01
 r = api.say("안녕")
